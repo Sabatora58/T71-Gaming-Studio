@@ -167,4 +167,11 @@ test('squig.link parsers', () => {
   assert.equal(S.searchIndex(flat, 'brand two').length, 1);
   assert.equal(S.searchIndex(flat, '').length, 0);
   assert.equal(S.siteBaseUrl({ urlType: 'labFolder', username: 'u' }), 'https://squig.link/lab/u');
+  // 用途別のおすすめ: イヤホンはニュートラル系 / Harman / DF、ヘッドホンは傾き付き DF / Harman 2018 / DF
+  assert.deepEqual(S.recommendTargets(['IEF Neutral 2023', 'Harman IE 2019v2', 'Diffuse Field', 'Harman In-Room Flat'], 'IEMs'),
+    { fps: 'IEF Neutral 2023', media: 'Harman IE 2019v2', voice: 'Diffuse Field' });
+  assert.deepEqual(S.recommendTargets(['Harman 2018', 'HPDC 10dB Tilt KEMAR DF', 'KEMAR DF (KB50xx)'], 'Headphones'),
+    { fps: 'HPDC 10dB Tilt KEMAR DF', media: 'Harman 2018', voice: 'HPDC 10dB Tilt KEMAR DF' });
+  assert.deepEqual(S.recommendTargets(['Harman 2018', 'Harman In-Room Flat'], 'Headphones'), { fps: 'Harman 2018', media: 'Harman 2018', voice: null });
+  assert.deepEqual(S.recommendTargets(['Some Reviewer'], 'IEMs'), { fps: null, media: null, voice: null });
 });

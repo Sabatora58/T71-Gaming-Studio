@@ -49,6 +49,18 @@ The numbers are generated, not hand-tuned, from material kept in this repository
 
 Details (in Japanese): [docs/DEVELOPMENT.ja.md](docs/DEVELOPMENT.ja.md).
 
+## Choosing a target for headphone correction
+
+The headphone correction screen lists the target curves of the database your measurement comes from and points out which one suits each use. A rough guide:
+
+| Use | Recommended target | Why |
+|---|---|---|
+| **FPS (competitive)** | A neutral target without a bass boost: IEF Neutral, JM-1 or DF with a tilt. For over-ear headphones, a tilted DF target or Harman 2018 | Explosions and ambient rumble are not exaggerated, so footsteps are less likely to be buried. Games with their own HRTF also expect a roughly diffuse-field headphone |
+| **Music, movies and immersive games** | Harman (IE 2019 for earphones, 2018 for over-ear headphones) | Fuller bass and more impact, based on the response most listeners preferred. It works against hearing footsteps |
+| **Calls, streaming and checking sound** | Diffuse field (DF) or a neutral target | An uncolored midrange, so voices come through clearly |
+
+A target is a matter of preference; there is no single right answer. If the low end gets too thin after combining a neutral correction with an FPS profile, lower the profile's **Strength**.
+
 ## Run from source / build
 
 Requirements: Windows, Python 3.10+ (standard library only at run time). Node.js 20+ is needed only for the tests and tools.

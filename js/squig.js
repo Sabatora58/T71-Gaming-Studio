@@ -168,6 +168,37 @@ export function pickDefaultTarget(names, type) {
   return usable[0] ?? names[0] ?? null;
 }
 
+// 用途別のおすすめターゲット。名前の付け方はデータベースごとに違うので、候補を優先順に探す。
+//   fps   : 低音を盛らないニュートラル系(爆発や環境音のうなりを増やさない)
+//   media : 低音に厚みのある Harman 系(音楽・映画向け)
+//   voice : 拡散音場(DF)系・ニュートラル系(中域が素直)
+// ヘッドホンの Harman 2018 は低音の持ち上げが穏やかなので fps でも次点に入れている。
+const USE_RULES = {
+  iem: {
+    fps: [/ief.*neutral/i, /jm-?1/i, /df.*tilt|tilt/i, /neutral/i, /diffuse.?field|\bdf\b/i],
+    media: [/harman.*(ie|in-?ear).*2019/i, /harman.*2019/i, /harman/i],
+    voice: [/diffuse.?field|\bdf\b/i, /ief.*neutral/i, /etymotic/i, /neutral/i, /jm-?1/i],
+  },
+  headphone: {
+    fps: [/tilt|hpdc/i, /harman.*2018/i, /harman.*(oe|over|aeoe)/i, /neutral/i, /kemar.*df|diffuse.?field|\bdf\b/i],
+    media: [/harman.*2018/i, /harman.*(oe|over|aeoe)/i, /harman(?!.*(ie|in-?ear))/i],
+    voice: [/kemar.*df|diffuse.?field|\bdf\b/i, /tilt|hpdc/i, /neutral/i],
+  },
+};
+export const TARGET_USES = ['fps', 'media', 'voice'];
+
+// 戻り値: { fps: 名前 | null, media: 名前 | null, voice: 名前 | null }
+export function recommendTargets(names, type) {
+  const usable = names.filter(n => !/in-?room/i.test(n));
+  const rules = USE_RULES[type === 'Headphones' ? 'headphone' : 'iem'];
+  const out = {};
+  for (const use of TARGET_USES) {
+    out[use] = null;
+    for (const re of rules[use]) { const hit = usable.find(n => re.test(n)); if (hit) { out[use] = hit; break; } }
+  }
+  return out;
+}
+
 // ---- ブラウザ内キャッシュ(IndexedDB)。Node では使わない。
 function idb() {
   return new Promise((resolve, reject) => {

@@ -133,3 +133,8 @@ ol.steps { margin: 0; padding-left: 20px; }
 ol.steps li { margin-bottom: 4px; }
 ul.why { margin: 0; padding-left: 18px; }
 ul.why li { margin-bottom: 4px; }
+details.uses { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; background: var(--control); }
+details.uses summary { cursor: pointer; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+details.uses .use { padding: 8px 0; border-top: 1px solid rgba(255, 255, 255, .06); margin-top: 8px; }
+details.uses .use small, details.uses > small { display: block; margin-top: 3px; }
+details.uses > small { padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .06); margin-top: 8px; }

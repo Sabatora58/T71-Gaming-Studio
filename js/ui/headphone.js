@@ -16,6 +16,12 @@ const st = {
   fresh: false, stale: false,       // fresh: この起動中に最新を取得済み / stale: 前回の控えを仮表示中
 };
 const FLAT_TARGET = $t('(平坦)');
+// 用途別のおすすめ(表示用)。どのターゲットが当てはまるかは squig.js の recommendTargets が決める
+const USES = {
+  fps: [$t('FPS(競技)'), $t('低音を盛らないニュートラル系。爆発や環境音のうなりが増えず、足音が埋もれにくくなります。')],
+  media: [$t('音楽・映画・没入感重視のゲーム'), $t('低音に厚みのある Harman 系。多くの人が好ましいと感じた特性をもとにした目標で、迫力が出ます(足音の聞き取りには不利です)。')],
+  voice: [$t('通話・配信・音の確認'), $t('拡散音場(DF)系かニュートラル系。中域が素直で、声がはっきり聞こえます。')],
+};
 
 // 機種一覧は起動のたびに squig.link から取り直す(常に最新)。
 // 取得が終わるまでは前回の控えを仮表示し、ネットワークに届かないときは控えのまま使う。
@@ -183,6 +189,21 @@ export function render(root) {
           [['avg', $t('左右平均で補正')], ['lr', $t('左右別々に補正')]].map(([m, t]) => h('button', { class: st.mode === m ? 'on' : '', onclick: () => { st.mode = m; compute(); app.refresh(); } }, t))),
       ),
     );
+    // 用途別のおすすめ: このデータベースにあるターゲットのうち、用途に合うものを示して 1 回で選べるようにする
+    const rec = st.item ? S.recommendTargets(st.targets, st.item.type) : null;
+    add(right, h('details', { class: 'uses', open: true },
+      h('summary', null, $t('用途別のおすすめターゲット')),
+      S.TARGET_USES.map(use => h('div', { class: 'use' },
+        h('div', { class: 'row between' },
+          h('strong', null, USES[use][0]),
+          rec && (rec[use]
+            ? h('span', { class: 'row' }, h('span', { class: 'badge' }, rec[use]),
+              st.targetName === rec[use]
+                ? h('span', { class: 'badge b' }, $t('選択中'))
+                : h('button', { class: 'small', onclick: () => chooseTarget(rec[use]) }, $t('選ぶ')))
+            : h('small', null, $t('このデータベースには該当するターゲットがありません')))),
+        h('small', null, USES[use][1]))),
+      h('small', null, $t('ターゲットは好みの基準で、正解があるわけではありません。目安として使い、最後は実際に聞いて選んでください。'))));
     if (r) {
       const a = sides[0];
       add(right, 
