@@ -1,4 +1,4 @@
-/* T71 Studio の見た目。配色は Qudelix 公式アプリの雰囲気(ほぼ黒の面・赤の基調色・緑の操作色)に合わせている。
+/* T71 Gaming Studio の見た目。配色は Qudelix 公式アプリの雰囲気(ほぼ黒の面・赤の基調色・緑の操作色)に合わせている。
    画像やロゴは流用していない。 */
 :root {
   --bg: #0d0d0e; --panel: #17181a; --panel-2: #1f2023; --control: #08080a; --raised: #26272b;
@@ -27,7 +27,7 @@ svg.ic { flex: none; vertical-align: -3px; }
   background: linear-gradient(180deg, #111113, #0a0a0b); border-right: 1px solid var(--line); overflow-y: auto; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 6px; }
 .brand img { border-radius: 10px; display: block; }
-.brand-name { font-weight: 700; font-size: 17px; letter-spacing: .02em; }
+.brand-name { font-weight: 700; font-size: 15.5px; letter-spacing: .01em; white-space: nowrap; }
 .brand-sub { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
 .conn { display: flex; flex-direction: column; gap: 7px; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .conn button { width: 100%; }
@@ -262,3 +262,21 @@ details.more > *:not(summary) { margin-top: 10px; }
 .slide.tune .lbl > span { display: flex; flex-direction: column; line-height: 1.25; }
 .slide.tune .lbl small { font-size: 11px; color: var(--muted); }
 .slide.tune .dot { flex: none; width: 10px; height: 10px; border-radius: 3px; }
+
+.corr-slot { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.corr-slot select { max-width: 360px; }
+
+/* ---------------------------------------------------------------- ホームのプロファイル切り替え */
+.switcher { margin-top: 10px; align-items: start; }
+.pick-cap { color: var(--muted); }
+.pick .empty { padding: 14px; }
+.pick .slots { grid-template-columns: 1fr; }
+.pick .slot { position: relative; }
+.pick .slot .badge { margin-left: auto; }
+
+/* ---------------------------------------------------------------- 更新の案内 */
+.update-box { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--radius-s); border: 1px solid rgba(0, 214, 122, .45); background: var(--action-soft); }
+.update-box[hidden] { display: none; }
+.update-box small { color: var(--muted); }
+.update-box a.button { display: inline-flex; justify-content: center; padding: 5px 10px; border-radius: var(--radius-s); border: 1px solid var(--line); background: var(--control); color: var(--text); text-decoration: none; font-size: 12.5px; }
+.app-version { color: var(--faint); font-size: 11px; padding: 0 4px; }

@@ -200,6 +200,59 @@ langSelect.onchange = () => {
   setLanguage(langSelect.value);
 };
 
+// ---- アプリの更新: 起動時に GitHub の最新リリースを調べ、新しい版があればサイドバーに案内を出す。
+// EXE として動いているときはボタン 1 つで入れ替えて起動し直す。それ以外(python で起動)では配布ページを開く。
+let updating = false;
+const apiHeaders = { 'Content-Type': 'application/json', 'X-T71-Studio': '1' };
+async function checkUpdate() {
+  if (!location.protocol.startsWith('http')) return;
+  let info;
+  try { info = await (await fetch('/api/update/check', { headers: apiHeaders })).json(); } catch { return; }
+  if (!info?.current) return;
+  $('appVersion').textContent = `v${info.current}`;
+  if (!info.available) return;
+  const box = $('updateBox');
+  box.hidden = false;
+  box.replaceChildren(
+    h('strong', null, $t('新しい版 v{0} があります', [info.latest])),
+    h('small', null, $t('いまの版: v{0}', [info.current])),
+    info.canInstall
+      ? h('button', { class: 'primary small', onclick: e => installUpdate(e.currentTarget, info) }, icon('download', 14), $t('更新する'))
+      : h('a', { class: 'button small', href: info.page, target: '_blank', rel: 'noopener' }, $t('ダウンロードページを開く')));
+}
+async function installUpdate(button, info) {
+  if (!confirm($t('v{0} に更新します。T71 との接続を切り、アプリを起動し直します。保存していない変更は失われます。更新しますか?', [info.latest]))) return;
+  button.disabled = true;
+  button.textContent = $t('更新しています…');
+  updating = true;
+  stopPolling();
+  try { await app.device?.disconnect(); } catch { /* 切断に失敗しても更新は続ける */ }
+  app.device = null;
+  try {
+    const res = await fetch('/api/update/install', { method: 'POST', headers: apiHeaders, body: '{}' });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error ?? String(res.status));
+  } catch (e) {
+    updating = false;
+    button.disabled = false;
+    button.textContent = $t('更新する');
+    toast($t('更新できませんでした: {0}', [e.message]), 'error', 20000);
+    render();
+    return;
+  }
+  document.querySelector('.shell').replaceChildren(h('div', { class: 'card empty', style: 'margin:40px auto; max-width:460px' }, $t('v{0} に更新しました。アプリを起動し直しています…', [info.latest])));
+  // 新しい版が同じポートで立ち上がるのを待って、画面を読み直す
+  for (let i = 0; i < 60; i++) {
+    await new Promise(r => setTimeout(r, 1000));
+    try {
+      const now = await (await fetch('/api/update/check', { headers: apiHeaders, cache: 'no-store' })).json();
+      if (now.current && now.current !== info.current) { location.reload(); return; }
+    } catch { /* まだ起動していない */ }
+  }
+  document.querySelector('.shell').replaceChildren(h('div', { class: 'card empty', style: 'margin:40px auto; max-width:460px' }, $t('更新は終わりましたが、アプリが起動し直しませんでした。このウィンドウを閉じて、アプリをもう一度起動してください。')));
+}
+checkUpdate();
+
 // ---- アプリとしての寿命: 画面が開いているあいだサーバーと 1 本つないでおく(サーバーは全画面が閉じられたら終了する)
 let quitting = false;
 async function keepAlive() {
@@ -216,8 +269,8 @@ async function keepAlive() {
       failures = 0;
       for (;;) { if ((await reader.read()).done) break; }
     } catch { /* サーバーに届かない */ }
-    if (quitting) return;
-    if (++failures === 3) toast($t('T71 Studio との接続が切れました。アプリを起動し直してください。'), 'error', 60000);
+    if (quitting || updating) return;
+    if (++failures === 3) toast($t('T71 Gaming Studio との接続が切れました。アプリを起動し直してください。'), 'error', 60000);
     await new Promise(r => setTimeout(r, 2000));
   }
 }
@@ -228,7 +281,7 @@ $('btnQuit').onclick = async () => {
   stopPolling();
   try { await app.device?.disconnect(); } catch { /* 切断に失敗しても終了は続ける */ }
   await fetch('/api/quit', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-T71-Studio': '1' }, body: '{}' }).catch(() => {});
-  document.querySelector('.shell').replaceChildren(h('div', { class: 'card empty', style: 'margin:40px auto; max-width:460px' }, $t('T71 Studio を終了しました。このウィンドウを閉じてください。')));
+  document.querySelector('.shell').replaceChildren(h('div', { class: 'card empty', style: 'margin:40px auto; max-width:460px' }, $t('T71 Gaming Studio を終了しました。このウィンドウを閉じてください。')));
   window.close();
 };
 

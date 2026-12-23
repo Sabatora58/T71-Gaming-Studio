@@ -69,7 +69,7 @@ def draw(size, simple=False):
 def svg():
     polys = "".join('<polygon points="{}"/>'.format(" ".join(f"{OX + x},{OY + y}" for x, y in p)) for p in GLYPHS)
     path = "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in curve_points(60))
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SIZE} {SIZE}" role="img" aria-label="T71 Studio">'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SIZE} {SIZE}" role="img" aria-label="T71 Gaming Studio">'
             f'<rect x="5" y="5" width="{SIZE - 10}" height="{SIZE - 10}" rx="196" fill="{BG}" stroke="{EDGE}" stroke-width="10"/>'
             f'<g fill="{FG}">{polys}</g>'
             f'<path d="{path}" fill="none" stroke="{ACCENT}" stroke-width="{CW}" stroke-linecap="round" stroke-linejoin="round"/></svg>\n')

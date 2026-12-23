@@ -1,5 +1,5 @@
 <p align="center"><img src="assets/icon-256.png" width="96" alt=""></p>
-<h1 align="center">T71 Studio</h1>
+<h1 align="center">T71 Gaming Studio</h1>
 <p align="center">An unofficial configuration tool for the <b>Qudelix-T71</b> USB DAC/amp, built for competitive FPS players.<br>
 <a href="README.ja.md">日本語</a></p>
 
@@ -14,7 +14,7 @@
 | Screen | |
 |---|---|
 | **Quick setup** | A step-by-step guide: connect → pick your headphones → pick the game and output mode (2.0ch / 7.1ch) → write. The previous state is backed up automatically, and the last page lists what to set in Windows and in the game. |
-| **Home** | Live device status (USB mode, output jack, volume, battery), the name of the tuning currently loaded, which channels are receiving audio, one-click recall of tunings saved on the device and EQ on/off. |
+| **Home** | Live device status (USB mode, output jack, volume, battery), the name of the tuning currently loaded, which channels are receiving audio, profile switching (pick a game profile or a headphone profile saved on the device and the T71 switches to it) and EQ on/off. |
 | **Game profiles** | Per-title tone profiles for 11 games (Apex Legends, VALORANT, CS2, Fortnite, Call of Duty, Rainbow Six Siege, Overwatch 2, PUBG, Escape from Tarkov, THE FINALS, Delta Force) plus a generic one, in 2.0ch and 7.1ch versions. The graph shows where footsteps, gunfire, explosions, voices and reload sounds sit for the selected game, and each of those can be raised or lowered on its own (±6 dB) in addition to the overall strength. Can be combined with your headphone correction. |
 | **Headphone correction** | Pick your earphones or headphones from the [squig.link](https://squig.link/) measurement databases (about 23,000 entries), choose a target curve, and get an automatic 10-band correction for SPK EQ. |
 | **Sound tuning** | Per-channel volumes for 7.1, bass boost, crossfeed, volume limiter, mute and microphone level. |
@@ -22,7 +22,9 @@
 | **Profile manager** | Capture the current device settings, export / import profiles as files (own JSON format, or AutoEq-style `ParametricEQ.txt`). |
 | **Device settings** | USB mode (2.0ch / 7.1ch / PS5 / Switch), DAC filter, gain, screen and button brightness, screen rotation. |
 
-**Saving to the T71 itself:** the Game profiles, Headphone correction and Equalizer screens each have a "Save on T71" card. This is the only way the app puts an EQ on the device: pick a slot, give it a name, and one button writes the EQ (read back and compared) and stores it in that custom slot. Saved slots can be recalled with one click from Home, or from the T71's own buttons without a PC.
+**Saving to the T71 itself:** the Game profiles, Headphone correction and Equalizer screens each have a "Save on T71" card. This is the only way the app puts an EQ on the device: pick a slot, give it a name, and one button writes the EQ (read back and compared) and stores it in that custom slot. Saved slots can be recalled with one click from Home, or from the T71's own buttons without a PC. When a game profile is combined with a headphone correction (Game profiles or Quick setup), the correction is also saved to an SPK EQ custom slot under the headphone's name; you can choose which slot.
+
+**Updates:** on start the app checks the latest GitHub release and shows a notice in the lower left when a newer version exists. In the EXE, **Update** downloads the new EXE, swaps it in and restarts the app (the source is fixed to this repository's releases; size and SHA-256 are verified before the swap). The only thing sent to GitHub is the version query.
 
 Languages: 日本語, English, 简体中文, 繁體中文, 한국어, Español, Français, Deutsch, Português (Brasil), Русский.
 
@@ -30,9 +32,9 @@ More screenshots: [quick setup](docs/screenshots/wizard.png) · [game profiles](
 
 ## Download and run
 
-1. Download `T71Studio.exe` from the [Releases](../../releases) page. No installation, and nothing else to install.
+1. Download `T71GamingStudio.exe` from the [Releases](../../releases) page. No installation, and nothing else to install.
 2. Connect the T71 by USB. Close the official Qudelix app tab if it is open (two apps changing settings at once will disagree).
-3. Double-click `T71Studio.exe`. The app opens in its own window. Click **Connect to T71**.
+3. Double-click `T71GamingStudio.exe`. The app opens in its own window. Click **Connect to T71**.
 
 Closing the window quits the app. No device at hand? Click **Demo mode** to try every screen; nothing is written anywhere.
 
@@ -73,7 +75,7 @@ Requirements: Windows, Python 3.10+ (standard library only at run time). Node.js
 ```
 python server.py          # start the app (same as the exe)
 node --test               # run the tests (no device or network needed)
-build.bat                 # build dist\T71Studio.exe (needs: pip install pyinstaller)
+build.bat                 # build dist\T71GamingStudio.exe (needs: pip install pyinstaller)
 ```
 
 How it works: a small local server (`server.py`, bound to 127.0.0.1 only) serves the UI and relays HID reports between the page and the T71's vendor-defined HID interface. The protocol notes are in [`js/protocol.js`](js/protocol.js). Verified on firmware 1.5.9.

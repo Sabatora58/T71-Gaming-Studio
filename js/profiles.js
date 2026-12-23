@@ -64,7 +64,7 @@ function normGroup(g, where) {
 
 export function normalizeProfile(obj) {
   if (!obj || typeof obj !== 'object') throw new ProfileError($t('プロファイルとして読めないファイルです'));
-  if (obj.format !== PROFILE_FORMAT) throw new ProfileError($t('T71 Studio のプロファイルではありません(format が違います)'));
+  if (obj.format !== PROFILE_FORMAT) throw new ProfileError($t('T71 Gaming Studio のプロファイルではありません(format が違います)'));
   if (!(obj.version >= 1 && obj.version <= PROFILE_VERSION)) throw new ProfileError($t('このプロファイルは新しい形式(version {0})のため読めません', [obj.version]));
   const usr = normGroup(obj.usr, 'USR EQ'), spk = normGroup(obj.spk, 'SPK EQ');
   if (!usr && !spk && !obj.channelVolumes) throw new ProfileError($t('プロファイルに適用できる設定が含まれていません'));

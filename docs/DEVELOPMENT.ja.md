@@ -1,4 +1,4 @@
-# T71 Studio 開発メモ
+# T71 Gaming Studio 開発メモ
 
 利用者向けの説明は [README.ja.md](../README.ja.md) を参照してください。ここは仕組み・検証状況・プロファイルの作り方の記録です。
 
@@ -178,3 +178,10 @@ node tools/squig-check.mjs "機種名"   # squig.link 連携の確認
 ```
 
 `backups/` は各自の設定バックアップ置き場です(リポジトリには含めません)。
+
+## 更新の仕組み
+
+- 版番号は `updater.py` の `VERSION`。**リリースのタグ(例 `v2.1.0`)と必ず一致させる**(タグの方が大きいと、利用者のアプリに更新の案内が出る)
+- リリースには EXE を 1 つ添付する(`.exe` で終わる最初の添付を使う)
+- 調べる先は `updater.REPOS` に固定。添付の URL が github.com の当該リポジトリのリリース以外なら受け付けない
+- テスト: `python -m unittest discover -s tests -p "test_*.py"`(この PC 内の試験用サーバーを使い、外部とは通信しない)

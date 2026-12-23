@@ -2,7 +2,8 @@
 import { h, app, run, card, chip, icon, go, pageHead, applied } from './core.js';
 import { hex } from '../protocol.js';
 import { TITLES, titleById } from '../fps-profiles.js';
-import { captureProfile, applyProfile } from '../profiles.js';
+import { captureProfile } from '../profiles.js';
+import { correctionSlotPicker, confirmCorrectionOverwrite, saveCorrection } from './save.js';
 import * as headphone from './headphone.js';
 import { tile, st as game, buildGameProfile, deviceMode, MODE_LABEL } from './fps.js';
 import { speakerMap, USB_MODES, usbModeName } from './parts.js';
@@ -103,14 +104,13 @@ function stepWrite(actions) {
     const profile = buildGameProfile(game.title, w.mode, useCorr);
     const done = [];
     if (useCorr) {
-      await applyProfile(d, profile, { usr: false, spk: true, volumes: false });
-      applied.set('spk', { label: app.correction.label, hex: hex(d.eq.spk.presetBytes ?? []) });
-      done.push('SPK EQ');
+      const saved = await saveCorrection(d);
+      done.push($t('SPK EQ のカスタム {0}「{1}」', saved));
     }
     const name = (w.name ?? defaultName).trim() || defaultName;
     await d.applyEq('usr', profile.usr.preset, { enable: true, save: { slot: w.slot, name } });
     applied.set('usr', { label: `${title.name} ${MODE_LABEL[w.mode]}`, game: game.title, hex: hex(d.eq.usr.presetBytes ?? []) });
-    done.push('USR EQ', $t('カスタム {0}「{1}」', [w.slot + 1, name]));
+    done.push($t('USR EQ のカスタム {0}「{1}」', [w.slot + 1, name]));
     w.done = { done, name: profile.name };
     app.refresh();
   };
@@ -120,17 +120,19 @@ function stepWrite(actions) {
       h('div', { class: 'checklist' },
         line('folder', $t('今の設定をバックアップ'), $t('変更する前の状態を「プロファイル管理」に自動で残します。いつでも元に戻せます。')),
         needSwitch && line('usb', $t('USB モードを「{0}」に切り替える', [USB_MODES[w.mode === 'surround' ? 1 : 0][0]]), $t('T71 が USB を一度つなぎ直すため、数秒間音が止まります。')),
-        useCorr && line('headphones', $t('ヘッドホン補正を書き込む'), `${app.correction.label} → SPK EQ`),
+        useCorr && line('headphones', $t('ヘッドホン補正を本体に保存する'), `${app.correction.label} → SPK EQ`),
         line('game', $t('ゲームプロファイルを本体に保存する'), `${title.name} ・ ${MODE_LABEL[w.mode]} → USR EQ`))),
     card(['save', $t('T71 本体に保存')],
       h('p', { class: 'muted' }, $t('本体のカスタム枠に保存しておくと、PC につないでいないときも T71 のボタン操作だけで呼び出せます。')),
       h('div', { class: 'row' },
         h('select', { 'aria-label': $t('カスタム枠'), onchange: e => { w.slot = Number(e.target.value); } }, Array.from({ length: nSlots }, (_, i) => h('option', { value: i, selected: w.slot === i }, names[i] ? $t('カスタム {0}: {1}', [i + 1, names[i]]) : $t('カスタム {0}(空き)', [i + 1])))),
-        h('input', { type: 'text', maxlength: 30, value: w.name ?? defaultName, 'aria-label': $t('保存する名前'), style: 'flex:1; min-width:180px', oninput: e => { w.name = e.target.value; } }))),
+        h('input', { type: 'text', maxlength: 30, value: w.name ?? defaultName, 'aria-label': $t('保存する名前'), style: 'flex:1; min-width:180px', oninput: e => { w.name = e.target.value; } })),
+      useCorr && correctionSlotPicker()),
     h('div', { class: 'wiz-foot' },
       h('button', { class: 'ghost', onclick: () => { w.step = 2; app.refresh(); } }, icon('back', 16), $t('戻る')),
       h('button', { class: 'primary big', disabled: !dev, onclick: e => {
         if (names[w.slot] && !confirm($t('カスタム {0}「{1}」を上書きしますか?', [w.slot + 1, names[w.slot]]))) return;
+        if (useCorr && !confirmCorrectionOverwrite()) return;
         run(e.currentTarget, write);
       } }, icon('save', 18), $t('保存する'))));
 }

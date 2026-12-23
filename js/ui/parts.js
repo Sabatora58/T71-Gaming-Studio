@@ -29,19 +29,27 @@ export function speakerMap(bitmap = 0, usable = () => true) {
 // 本体のイラスト(このアプリ用に描いた簡略図。公式の画像ではない)
 export function deviceArt() {
   const t = document.createElement('template');
+  // 実機の形にならった自作の図: 青みがかったグレーのアルミ筐体、中央の小さな画面、左側の上下にある切り欠き、
+  // 右に USB ケーブル、上にヘッドホンのプラグ、下に台座。画面の中は自作の波形で、メーカーのロゴは描かない
   t.innerHTML = `<svg class="art" viewBox="0 0 190 130" fill="none" aria-hidden="true">
-    <defs><linearGradient id="artBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c2d31"/><stop offset="1" stop-color="#151517"/></linearGradient></defs>
-    <ellipse class="glow" cx="95" cy="112" rx="70" ry="10" fill="#cf2c25" opacity=".0"/>
-    <ellipse cx="95" cy="112" rx="70" ry="9" fill="#000" opacity=".5"/>
-    <rect x="22" y="26" width="146" height="78" rx="14" fill="url(#artBody)" stroke="#3a3b40"/>
-    <rect x="34" y="38" width="74" height="54" rx="6" fill="#050506" stroke="#2a2b2f"/>
-    <path class="glow" d="M40 70c9 0 9-16 18-16s9 22 18 22 9-12 18-12 6 4 8 4" stroke="#ef4037" stroke-width="2.4" stroke-linecap="round"/>
-    <path d="M40 84h62" stroke="#2a2b2f"/>
-    <circle cx="138" cy="65" r="20" fill="#0c0c0d" stroke="#44454a" stroke-width="1.5"/>
-    <circle cx="138" cy="65" r="13" fill="#1c1d20" stroke="#303136"/>
-    <path d="M138 52v7" stroke="#ef4037" stroke-width="2.4" stroke-linecap="round"/>
-    <rect x="84" y="16" width="22" height="10" rx="3" fill="#1c1d20" stroke="#3a3b40"/>
-    <path d="M95 16V4" stroke="#3a3b40" stroke-width="4" stroke-linecap="round"/>
+    <defs>
+      <linearGradient id="artBody" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7d8894"/><stop offset=".55" stop-color="#66717d"/><stop offset="1" stop-color="#515b66"/></linearGradient>
+      <linearGradient id="artEdge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9aa5b0"/><stop offset="1" stop-color="#3c444d"/></linearGradient>
+    </defs>
+    <ellipse cx="92" cy="116" rx="72" ry="8" fill="#000" opacity=".5"/>
+    <path d="M70 12c2 8 6 12 8 20" stroke="#1b1c1f" stroke-width="7" stroke-linecap="round"/>
+    <rect x="72" y="26" width="12" height="8" rx="2" fill="#0e0e10"/>
+    <rect x="160" y="57" width="22" height="16" rx="3" fill="#141416" stroke="#2a2b2f"/>
+    <path d="M182 65h8" stroke="#141416" stroke-width="8" stroke-linecap="round"/>
+    <rect x="30" y="100" width="118" height="8" rx="2" fill="#0c0c0d"/>
+    <rect x="78" y="104" width="24" height="12" rx="2.5" fill="#101012" stroke="#232428"/>
+    <rect x="18" y="32" width="146" height="72" rx="7" fill="url(#artBody)" stroke="url(#artEdge)" stroke-width="1.2"/>
+    <path d="M32 32.6h13l-2.2 7.4h-8.6z" fill="#0c0c0d"/><circle cx="38.5" cy="36.6" r="1.1" fill="#3c444d"/>
+    <path d="M32 103.4h13l-2.2-7.4h-8.6z" fill="#0c0c0d"/><circle cx="38.5" cy="99.4" r="1.1" fill="#3c444d"/>
+    <rect x="66" y="51" width="50" height="34" rx="3.5" fill="#050506" stroke="#2f363d"/>
+    <rect x="69.5" y="55" width="43" height="26" rx="1.5" fill="#0b0b0d"/>
+    <path class="glow" d="M73 69c4 0 4-8 8-8s4 13 8 13 4-9 8-9 4 5 8 5h4" stroke="#ef4037" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M73 77.5h36" stroke="#2a2b2f" stroke-width=".8"/>
   </svg>`;
   return t.content.firstElementChild;
 }

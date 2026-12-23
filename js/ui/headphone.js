@@ -191,6 +191,38 @@ export function render(root, { embedded = false, onUse } = {}) {
           [['avg', $t('左右平均で補正')], ['lr', $t('左右別々に補正')]].map(([m, t]) => h('button', { class: st.mode === m ? 'on' : '', onclick: () => { st.mode = m; compute(); app.refresh(); } }, t))),
       ),
     );
+    // 用途別のおすすめ設定(補正する上限・最大ブースト・左右の扱い)。各項目が聞こえ方にどう効くか:
+    //   上限: 8 kHz より上の測定値は、イヤホンでは測定器(カプラー)の共鳴、ヘッドホンでは装着位置や耳の形で大きく変わる。
+    //         そこまで補正すると実際の耳では合わない山谷を作り、ゲーム側の立体音響が使う 5〜12 kHz の手がかりも崩す
+    //   最大ブースト: 持ち上げた分だけ音割れ防止のプリアンプで全体の音量が下がる。深い谷は打ち消し合いが原因のことが多く、埋めても聞こえ方は良くならない
+    //   左右: 左右で違う EQ をかけると帯域ごとの左右の音量差が変わり、音の方向(定位)や中央の像がずれる。測定の左右差の多くは測定個体・装着の差
+    const isHeadphone = st.item?.type === 'Headphones';
+    const both = Boolean(st.measurement.L && st.measurement.R);
+    const FMAX_LABEL = { 6000: $t('6 kHz(控えめ)'), 10000: $t('10 kHz(標準)'), 14000: $t('14 kHz(高域まで)') };
+    const BEST = {
+      fps: { fMax: isHeadphone ? 10000 : 6000, maxBoost: 6, mode: 'avg', why: isHeadphone
+        ? $t('足音や銃声の方向が分かる 10 kHz までを整えます。それより上は装着位置や耳の形で測定値が大きく変わり、補正すると定位の手がかりを崩します。')
+        : $t('イヤホンの測定値は 8 kHz 付近に測定器の共鳴が乗るため、そこまで補正すると定位に使う高域が欠けます。足音の帯域(〜5 kHz)は 6 kHz までで整います。') },
+      media: { fMax: 10000, maxBoost: 6, mode: 'avg',
+        why: $t('シンバルや歯擦音など音色を決める 10 kHz までを整えます。ブーストは +6 dB までにして、音量の余裕と歪みの少なさを保ちます。') },
+      voice: { fMax: 6000, maxBoost: 3, mode: 'avg',
+        why: $t('声の明瞭さを決める帯域(〜6 kHz)だけを整えます。ブーストを +3 dB に抑えると全体の音量があまり下がらず、通話の音量を確保しやすくなります。') },
+    };
+    add(right, h('details', { class: 'uses', open: true },
+      h('summary', null, $t('用途別のおすすめ設定')),
+      S.TARGET_USES.map(use => {
+        const b = BEST[use], ok = st.fMax === b.fMax && st.maxBoost === b.maxBoost && (!both || st.mode === b.mode);
+        return h('div', { class: 'use' },
+          h('div', { class: 'row between' }, h('strong', null, USES[use][0]),
+            h('span', { class: 'row' },
+              h('span', { class: 'badge' }, $t('上限 {0}', [FMAX_LABEL[b.fMax]])), h('span', { class: 'badge' }, $t('ブースト +{0} dB', [b.maxBoost])),
+              both && h('span', { class: 'badge' }, $t('左右平均')),
+              ok ? h('span', { class: 'badge b' }, $t('選択中'))
+                : h('button', { class: 'small', onclick: () => { st.fMax = b.fMax; st.maxBoost = b.maxBoost; st.mode = b.mode; compute(); app.refresh(); } }, $t('選ぶ')))),
+          h('small', null, b.why));
+      }),
+      h('small', null, $t('ブーストした分だけ、音割れ防止のため全体の音量が下がります。音量が足りないときは最大ブーストを下げてください。')),
+      both && h('small', null, $t('左右はどの用途でも「平均」がおすすめです。左右別々に補正すると帯域ごとの左右の音量差が変わり、音の方向や中央の定位がずれます。測定の左右差の多くは測定した個体や装着の差です。'))));
     // 用途別のおすすめ: このデータベースにあるターゲットのうち、用途に合うものを示して 1 回で選べるようにする
     const rec = st.item ? S.recommendTargets(st.targets, st.item.type) : null;
     add(right, h('details', { class: 'uses', open: true },

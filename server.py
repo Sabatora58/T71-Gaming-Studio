@@ -1,4 +1,4 @@
-"""T71 Studio ローカルサーバー。
+"""T71 Gaming Studio ローカルサーバー。
 
  - 画面(index.html / js / css)を http://127.0.0.1:<port>/ で配信する
  - ブラウザと Qudelix-T71 のベンダー HID インターフェースを仲介する(/api/hid/*)
@@ -23,6 +23,8 @@ import urllib.parse
 import urllib.request
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+import updater
 
 # EXE(PyInstaller)として動くときは、画面のファイルは展開先(sys._MEIPASS)にある
 FROZEN = getattr(sys, "frozen", False)
@@ -302,6 +304,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(200, BRIDGE.state())
             if path == "/api/alive":
                 return self._alive()
+            if path == "/api/update/check":
+                # EXE として動いているときだけ、その場で入れ替えられる(python で動かしているときは配布ページを案内する)
+                return self._json(200, updater.check(FROZEN))
             if path == "/api/hid/events":
                 return self._events()
             return self._json(404, {"error": "not found"})
@@ -331,6 +336,20 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(200, BRIDGE.state())
             if path == "/api/quit":
                 self._json(200, {"ok": True})
+                threading.Thread(target=self.server.shutdown, daemon=True).start()
+                return None
+            if path == "/api/update/install":
+                # 最新版の EXE を取得して入れ替え、いまのサーバーを止めて新しい EXE を起動する(取得先は updater.REPOS に固定)
+                if not FROZEN:
+                    return self._json(409, {"error": "EXE として起動しているときだけ更新できます", "code": "not-frozen"})
+                try:
+                    version = updater.install(sys.executable)
+                except updater.UpdateError as e:
+                    return self._json(409, {"error": str(e), "code": "update-failed"})
+                except OSError as e:
+                    return self._json(409, {"error": f"更新を取得できませんでした: {e}", "code": "update-failed"})
+                self.server.restart_exe = sys.executable
+                self._json(200, {"ok": True, "version": version})
                 threading.Thread(target=self.server.shutdown, daemon=True).start()
                 return None
             if path == "/api/open-sound-settings":
@@ -407,6 +426,7 @@ class Server(ThreadingHTTPServer):
     allow_reuse_address = False
     verbose = False
     auto_exit = False                    # 画面がすべて閉じられたら終了する
+    restart_exe = None                   # 更新後に起動し直す EXE(更新したときだけ入る)
     EXIT_GRACE_S = 8                     # ページの読み直し(言語切り替えなど)を待つ時間
 
     def __init__(self, *args, **kwargs):
@@ -414,6 +434,13 @@ class Server(ThreadingHTTPServer):
         self._clients = 0
         self._clients_lock = threading.Lock()
         self._exit_timer = None
+
+    def arm_initial_exit(self, seconds=90):
+        """起動後に画面が一度もつながらなければ終了する(更新後の再起動で、画面が閉じられていた場合など)。"""
+        with self._clients_lock:
+            self._exit_timer = threading.Timer(seconds, self._exit_if_idle)
+            self._exit_timer.daemon = True
+            self._exit_timer.start()
 
     def client_opened(self):
         with self._clients_lock:
@@ -438,7 +465,7 @@ class Server(ThreadingHTTPServer):
 
 
 def already_running(port):
-    """そのポートで応答しているのが T71 Studio 自身かどうかを調べる。"""
+    """そのポートで応答しているのが T71 Gaming Studio 自身かどうかを調べる。"""
     try:
         req = urllib.request.Request(f"http://127.0.0.1:{port}/api/hid/state", headers={"X-T71-Studio": "1"})
         with urllib.request.urlopen(req, timeout=2) as res:
@@ -472,16 +499,24 @@ def open_ui(url, as_app):
     webbrowser.open(url)
 
 
+def restart_updated(exe, port):
+    """更新した EXE を同じポートで起動する。画面はいま開いているものを使うので、新しいウィンドウは開かせない。"""
+    env = dict(os.environ, T71STUDIO_NO_OPEN="1", PYINSTALLER_RESET_ENVIRONMENT="1")
+    for key in [k for k in env if k.startswith("_PYI_") or k == "_MEIPASS2"]:      # 古い EXE の展開先を引き継がせない
+        del env[key]
+    subprocess.Popen([exe, "--port", str(port)], env=env, close_fds=True, creationflags=getattr(subprocess, "DETACHED_PROCESS", 0))
+
+
 def fatal(message):
     """起動できないときの通知。ウィンドウなしの EXE ではダイアログで知らせる。"""
     if FROZEN:
-        ctypes.windll.user32.MessageBoxW(None, message, "T71 Studio", 0x10)
+        ctypes.windll.user32.MessageBoxW(None, message, "T71 Gaming Studio", 0x10)
         sys.exit(1)
     sys.exit(message)
 
 
 def main():
-    ap = argparse.ArgumentParser(description="T71 Studio ローカルサーバー")
+    ap = argparse.ArgumentParser(description="T71 Gaming Studio ローカルサーバー")
     ap.add_argument("--port", type=int, default=7171)
     ap.add_argument("--no-browser", action="store_true", help="画面を自動で開かない(開発用。画面を閉じても終了しない)")
     ap.add_argument("--tab", action="store_true", help="専用ウィンドウではなく、通常のブラウザのタブで開く")
@@ -489,11 +524,11 @@ def main():
     ap.add_argument("--verbose", action="store_true", help="アクセスログを表示する")
     args = ap.parse_args()
     if sys.platform != "win32":
-        fatal("T71 Studio は Windows 専用です / T71 Studio runs on Windows only")
+        fatal("T71 Gaming Studio は Windows 専用です / T71 Gaming Studio runs on Windows only")
     # T71STUDIO_NO_OPEN=1: 画面を開かずに通常どおり動かす(自動テスト用)
     show_ui = not args.no_browser and os.environ.get("T71STUDIO_NO_OPEN") != "1"
     httpd = None
-    # 既定のポートが使用中のとき: T71 Studio がすでに動いていればその画面を開くだけにする。
+    # 既定のポートが使用中のとき: T71 Gaming Studio がすでに動いていればその画面を開くだけにする。
     # 別のソフトが使っているなら、空いている次のポートで起動する。
     for port in range(args.port, args.port + 10):
         try:
@@ -502,7 +537,7 @@ def main():
         except OSError:
             if already_running(port):
                 url = f"http://127.0.0.1:{port}/"
-                print(f"T71 Studio はすでに起動しています。画面を開きます: {url}")
+                print(f"T71 Gaming Studio はすでに起動しています。画面を開きます: {url}")
                 if show_ui:
                     open_ui(url, not args.tab)
                 return
@@ -512,16 +547,28 @@ def main():
     httpd.verbose = args.verbose
     httpd.auto_exit = not (args.no_browser or args.keep_alive)
     url = f"http://127.0.0.1:{httpd.server_address[1]}/"
-    print(f"T71 Studio を起動しました: {url}")
+    print(f"T71 Gaming Studio を起動しました: {url}")
     print("画面を閉じると自動で終了します" if httpd.auto_exit else "終了するには Ctrl+C を押してください")
     if show_ui:
         threading.Timer(0.4, lambda: open_ui(url, not args.tab)).start()
+    if httpd.auto_exit:
+        httpd.arm_initial_exit()
+    if FROZEN:
+        # 前回の更新で残った古い EXE を片付ける。更新直後は古い版がまだ終了処理中で消せないので、少し待ってからもう一度試す
+        updater.cleanup(sys.executable)
+        t = threading.Timer(20, updater.cleanup, args=(sys.executable,))
+        t.daemon = True
+        t.start()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
         BRIDGE.close()
+    if httpd.restart_exe:
+        port = httpd.server_address[1]
+        httpd.server_close()                                 # ポートを空けてから新しい版を起動する
+        restart_updated(httpd.restart_exe, port)
 
 
 if __name__ == "__main__":

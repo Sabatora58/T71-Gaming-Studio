@@ -139,7 +139,7 @@ export function render(root) {
             toast($t('{0} を読み込みました(未書き込み)', [f.name]), 'ok');
           } catch (err) { toast(err.message, 'error'); }
         } }, $t('テキスト EQ を読み込む')),
-        h('button', { class: 'ghost', onclick: () => download(`T71_${ed.group.toUpperCase()}_EQ.txt`, presetToText(p, { title: `T71 Studio ${ed.group.toUpperCase()} EQ` }), 'text/plain') }, $t('テキスト EQ で書き出す')),
+        h('button', { class: 'ghost', onclick: () => download(`T71_${ed.group.toUpperCase()}_EQ.txt`, presetToText(p, { title: `T71 Gaming Studio ${ed.group.toUpperCase()} EQ` }), 'text/plain') }, $t('テキスト EQ で書き出す')),
       ),
 
     ),

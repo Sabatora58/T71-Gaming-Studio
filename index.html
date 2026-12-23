@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>T71 Studio</title>
+<title>T71 Gaming Studio</title>
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/app.css">
 </head>
@@ -13,7 +13,7 @@
   <aside class="side">
     <div class="brand">
       <img src="assets/icon.svg" alt="" width="44" height="44">
-      <div><div class="brand-name">T71 Studio</div><div id="brandSub" class="brand-sub"></div></div>
+      <div><div class="brand-name">T71 Gaming Studio</div><div id="brandSub" class="brand-sub"></div></div>
     </div>
     <div class="conn">
       <span id="connState" class="pill off"></span>
@@ -23,10 +23,12 @@
     </div>
     <nav id="tabs" class="tabs" role="tablist"></nav>
     <div class="side-foot">
+      <div id="updateBox" class="update-box" hidden></div>
       <label class="lang-label" for="langSelect">Language</label>
       <select id="langSelect" class="lang" aria-label="Language"></select>
       <button id="btnQuit" class="ghost small" hidden></button>
       <p id="disclaimer" class="disclaimer"></p>
+      <small id="appVersion" class="app-version"></small>
     </div>
   </aside>
   <main id="main"></main>

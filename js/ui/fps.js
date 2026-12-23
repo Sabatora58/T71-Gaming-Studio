@@ -2,10 +2,10 @@
 import { h, app, toast, fmtDb, graph, drawGraph, legend, COLORS, download, pageHead, card, slider, toggle, chip, go, applied, loadJson, saveJson } from './core.js';
 import { TITLES, titleById, buildTitlePreset } from '../fps-profiles.js';
 import { logGrid, channelResponse } from '../dsp.js';
-import { makeProfile, fitChannels } from '../profiles.js';
+import { makeProfile } from '../profiles.js';
 import { hex } from '../protocol.js';
 import { openInEditor } from './eq.js';
-import { saveCard } from './save.js';
+import { saveCard, correctionSlotPicker, confirmCorrectionOverwrite, saveCorrection } from './save.js';
 import { SOUND_KINDS, TUNE_LIMIT, soundBands } from '../sound-bands.js';
 import { $t } from '../i18n.js';
 
@@ -137,11 +137,13 @@ export function render(root) {
       !mismatch && saveCard('usr', {
         pending: () => ({ preset, enable: true, label: $t('{0} ・ {1}', [title.name, MODE_LABEL[mode]]) }),
         defaultName: `${title.name} ${MODE_LABEL[mode]}`.slice(0, 30),
-        // ヘッドホン補正を組み合わせるときは、先に SPK EQ へ入れる
+        // ヘッドホン補正を組み合わせるときは、先に SPK EQ へ入れ、SPK EQ の枠にも保存する
+        extra: st.withCorrection && app.correction && correctionSlotPicker(),
         beforeSave: async () => {
-          if (!(st.withCorrection && app.correction)) return;
-          await dev.applyEq('spk', fitChannels(app.correction.preset, dev.expectedChannels('spk')), { enable: true });
-          applied.set('spk', { label: app.correction.label, hex: hex(dev.eq.spk.presetBytes ?? []) });
+          if (!(st.withCorrection && app.correction)) return true;
+          if (!confirmCorrectionOverwrite()) return false;
+          await saveCorrection(dev);
+          return true;
         },
         onSaved: () => applied.set('usr', { label: `${title.name} ${MODE_LABEL[mode]}`, game: st.title, hex: hex(dev.eq.usr.presetBytes ?? []) }),
       }))),

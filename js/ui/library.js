@@ -32,7 +32,7 @@ export function render(root) {
       ),
       h('div', { class: 'card stack' },
         h('h2', null, $t('ファイルの読み込み・書き出し')),
-        h('p', { class: 'muted' }, $t('読み込めるもの: T71 Studio のプロファイル(.json)、まとめファイル、テキスト形式の EQ(AutoEq の ParametricEQ.txt や公式ツールの書き出し)。')),
+        h('p', { class: 'muted' }, $t('読み込めるもの: T71 Gaming Studio のプロファイル(.json)、まとめファイル、テキスト形式の EQ(AutoEq の ParametricEQ.txt や公式ツールの書き出し)。')),
         h('div', { class: 'row' },
           h('button', { onclick: async () => {
             const files = await pickFiles({ accept: '.json,.txt', multiple: true });
