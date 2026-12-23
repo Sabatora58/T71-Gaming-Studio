@@ -1,19 +1,19 @@
-// ゲームプロファイル画面: タイトル別の音作り(USR EQ)と、ヘッドホン補正(SPK EQ)の組み合わせ。
-import { h, app, toast, fmtDb, graph, drawGraph, legend, COLORS, download, pageHead, card, slider, toggle, chip, go, applied, loadJson, saveJson } from './core.js';
+// ゲームプロファイル画面: タイトル別の音作り(USR EQ)。ヘッドホン補正(SPK EQ)は「ヘッドホン補正」画面で保存する。
+import { h, app, fmtDb, graph, drawGraph, legend, COLORS, pageHead, card, slider, chip, go, applied, loadJson, saveJson } from './core.js';
 import { TITLES, titleById, buildTitlePreset } from '../fps-profiles.js';
 import { logGrid, channelResponse } from '../dsp.js';
 import { makeProfile } from '../profiles.js';
 import { hex } from '../protocol.js';
 import { openInEditor } from './eq.js';
-import { saveCard, correctionSlotPicker, confirmCorrectionOverwrite, saveCorrection } from './save.js';
+import { saveCard } from './save.js';
 import { SOUND_KINDS, TUNE_LIMIT, soundBands } from '../sound-bands.js';
 import { $t } from '../i18n.js';
 
 const FREQS = logGrid(20, 20000, 24);
 const saved = loadJson('t71studio.game.v1') ?? {};
-export const st = { title: saved.title ?? 'apex', mode: null, intensity: saved.intensity ?? 100, spatial: saved.spatial ?? 100, withCorrection: saved.withCorrection ?? true, tune: { ...(saved.tune ?? {}) } };
+export const st = { title: saved.title ?? 'apex', mode: null, intensity: saved.intensity ?? 100, spatial: saved.spatial ?? 100, tune: { ...(saved.tune ?? {}) } };
 if (!TITLES.some(t => t.id === st.title)) st.title = TITLES[0].id;
-const remember = () => saveJson('t71studio.game.v1', { title: st.title, intensity: st.intensity, spatial: st.spatial, withCorrection: st.withCorrection, tune: st.tune });
+const remember = () => saveJson('t71studio.game.v1', { title: st.title, intensity: st.intensity, spatial: st.spatial, tune: st.tune });
 export const MODE_LABEL = { stereo: '2.0ch', surround: '7.1ch' };
 
 // タイルの色と頭文字(ゲームのロゴや画像は使わない)
@@ -32,7 +32,7 @@ export function tile(t, { on, onclick, compact, badge } = {}) {
 // 表示と既定の選択は USB モードを基準にする(本体内部の処理は、固定がオフだと流れている音声で 2.0ch / 7.1ch が切り替わる)
 export const deviceMode = () => (app.device ? (app.device.usbModeIndex === 1 ? 'surround' : 'stereo') : null);
 
-export function buildGameProfile(titleId = st.title, mode = st.mode ?? deviceMode() ?? 'stereo', withCorrection = st.withCorrection) {
+export function buildGameProfile(titleId = st.title, mode = st.mode ?? deviceMode() ?? 'stereo', withCorrection = false) {
   const title = titleById(titleId);
   const useCorr = withCorrection && app.correction;
   return makeProfile({
@@ -114,21 +114,10 @@ export function render(root) {
       h('small', null, $t('上げるとその音が聞き取りやすく、下げると目立たなくなります。帯域が重なる音は一緒に変わります。')),
       bands.some(b => b.generic) && h('small', null, $t('グラフ上の点線の帯は、このタイトル固有の公開値がないため一般的な目安を示しています。'))),
     mode === 'surround' && slider($t('空間強調'), { min: 0, max: 200, step: 10, value: st.spatial, format: pct, oncommit: v => { st.spatial = v; remember(); app.refresh(); } }),
-    app.correction
-      ? toggle($t('{0} の補正を SPK EQ に入れる', [app.correction.label]), st.withCorrection, v => { st.withCorrection = v; remember(); app.refresh(); },
-        { hint: $t('測定: {0} / ターゲット: {1}', [app.correction.source, app.correction.target]) })
-      : h('p', { class: 'note' }, $t('まだ機器の補正がありません。「ヘッドホン補正」で使用機器を選ぶと、機器 × タイトルの組み合わせプロファイルを作れます(補正なしでも書き込めます)。'),
-        ' ', h('button', { class: 'small', onclick: () => go('headphone') }, $t('ヘッドホン補正へ'))),
     mismatch && h('p', { class: 'note warn' }, $t('T71 は {0} モードです。{1} 用は書き込めません。上の切り替えを {2} にするか、「本体設定」で USB モードを変更してください。', [MODE_LABEL[dm], MODE_LABEL[mode], MODE_LABEL[dm]]),
       ' ', h('button', { class: 'small', onclick: () => go('settings') }, $t('本体設定'))),
-    h('details', { class: 'more' }, h('summary', null, $t('そのほかの操作')),
-      h('div', { class: 'row' },
-        h('button', { onclick: () => { const p = buildGameProfile(); app.library.add(p); toast($t('「{0}」をマイプロファイルに保存しました', [p.name]), 'ok'); } }, $t('マイプロファイルに保存')),
-        h('button', { class: 'ghost', onclick: () => { const p = buildGameProfile(); download(`${p.name}.t71profile.json`, JSON.stringify(p, null, 2)); } }, $t('ファイルに書き出す')),
-        h('button', { class: 'ghost', onclick: () => { openInEditor('usr', preset, `${title.name} ${MODE_LABEL[mode]}`); go('eq'); } }, $t('イコライザーで微調整'))),
-      h('small', null, mode === 'surround'
-        ? $t('T71 は通常のヘッドホンでは 7.1ch を HRTF ではなくダウンミックスで 2ch にします。前後を聞き分けやすくするため、前と後ろのチャンネルに「方向決定帯域」の補正(後ろ: 1 kHz 付近と 12 kHz 付近を強調、前: 400 Hz 付近と 4 kHz 付近を強調)を加えています。効き方には個人差があるので、違和感があれば空間強調を下げてください。')
-        : $t('2.0ch では T71 の USR EQ は左右共通の 1 系統です。ゲーム側の立体音響があるタイトルでは、高さや前後の手がかりがある 5〜12 kHz を大きく変えないようにしています。'))),
+    h('div', { class: 'row' },
+      h('button', { class: 'ghost', onclick: () => { openInEditor('usr', preset, `${title.name} ${MODE_LABEL[mode]}`); go('eq'); } }, $t('イコライザーで微調整'))),
   );
 
   root.append(
@@ -137,14 +126,6 @@ export function render(root) {
       !mismatch && saveCard('usr', {
         pending: () => ({ preset, enable: true, label: $t('{0} ・ {1}', [title.name, MODE_LABEL[mode]]) }),
         defaultName: `${title.name} ${MODE_LABEL[mode]}`.slice(0, 30),
-        // ヘッドホン補正を組み合わせるときは、先に SPK EQ へ入れ、SPK EQ の枠にも保存する
-        extra: st.withCorrection && app.correction && correctionSlotPicker(),
-        beforeSave: async () => {
-          if (!(st.withCorrection && app.correction)) return true;
-          if (!confirmCorrectionOverwrite()) return false;
-          await saveCorrection(dev);
-          return true;
-        },
         onSaved: () => applied.set('usr', { label: `${title.name} ${MODE_LABEL[mode]}`, game: st.title, hex: hex(dev.eq.usr.presetBytes ?? []) }),
       }))),
   );
