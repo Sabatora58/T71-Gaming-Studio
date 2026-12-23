@@ -145,6 +145,7 @@ export default {
   "切断": "Trennen",
   "Qudelix-T71 用・非公式": "Inoffiziell · für Qudelix-T71",
   "Qudelix 社とは無関係の非公式ツールです。": "Inoffizielles Tool, nicht mit Qudelix verbunden.",
+  "使用は自己責任でお願いします。このソフトの使用によって生じた不具合や損害について、作者は一切の責任を負いません。": "Nutzung auf eigene Gefahr. Der Autor übernimmt keinerlei Haftung für Fehlfunktionen oder Schäden, die durch die Nutzung dieser Software entstehen.",
   "言語を切り替えると画面を読み直します。T71 との接続は切れ、書き込んでいない変更は失われます。切り替えますか?": "Beim Sprachwechsel wird die Seite neu geladen. Die Verbindung zum T71 wird getrennt und nicht geschriebene Änderungen gehen verloren. Fortfahren?",
   "新しい版 v{0} があります": "Version v{0} ist verfügbar",
   "いまの版: v{0}": "Aktuelle Version: v{0}",

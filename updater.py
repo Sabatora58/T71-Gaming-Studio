@@ -16,7 +16,7 @@ import re
 import urllib.parse
 import urllib.request
 
-VERSION = "2.1.0"
+VERSION = "2.1.1"
 # リポジトリ名を変えたあとも旧名の版から更新できるよう、新しい名前 → 旧名の順に調べる
 REPOS = ("Sabatora58/T71-Gaming-Studio", "Sabatora58/T71-Studio")
 API_BASE = "https://api.github.com"

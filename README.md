@@ -84,6 +84,14 @@ How it works: a small local server (`server.py`, bound to 127.0.0.1 only) serves
 
 Bug reports with the firmware version and the communication log (Device settings → Communication log) are very welcome, especially from firmware versions other than 1.5.9. Translations live in [`js/locales/`](js/locales); the source strings are Japanese and `node --test` checks that every language is complete.
 
+## Disclaimer
+
+- This is an unofficial tool. It is **not affiliated with, endorsed by, or supported by Qudelix, Inc.** Please do not contact Qudelix about it.
+- **Use it at your own risk.** The software is provided "as is", without warranty of any kind.
+- To the extent permitted by law, the author accepts **no responsibility for any malfunction, damage or loss** arising from the use of this software, including problems with the T71, connected equipment, hearing, or data.
+
+See the [license](LICENSE) for the full terms.
+
 ## License
 
 [MIT](LICENSE). Measurement data from squig.link is not included in this repository; it is fetched at run time and belongs to the respective reviewers.

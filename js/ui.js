@@ -188,7 +188,8 @@ $('btnDemo').textContent = $t('デモモード');
 $('btnDemo').title = $t('実機なしで画面を試せます。設定は T71 に書き込まれません');
 $('btnDisconnect').textContent = $t('切断');
 $('brandSub').textContent = $t('Qudelix-T71 用・非公式');
-$('disclaimer').textContent = $t('Qudelix 社とは無関係の非公式ツールです。');
+$('disclaimer').textContent = $t('Qudelix 社とは無関係の非公式ツールです。') + ' '
+  + $t('使用は自己責任でお願いします。このソフトの使用によって生じた不具合や損害について、作者は一切の責任を負いません。');
 const langSelect = $('langSelect');
 langSelect.replaceChildren(...LANGUAGES.map(([code, name]) => h('option', { value: code, selected: code === currentLanguage() }, name)));
 langSelect.onchange = () => {
