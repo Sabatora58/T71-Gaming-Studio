@@ -13,7 +13,8 @@
 // 方向決定帯域(Blauert 1969/70、So et al. 2011)にもとづく補正を前と後ろのチャンネルに加えている。
 import { FILTER, DEFAULT_FC, EQ_TYPE, EQ_LIMITS } from './protocol.js';
 import { $t } from './i18n.js';
-import { safePreGain } from './dsp.js';
+import { safePreGain, autoEq, channelResponse, logGrid } from './dsp.js';
+import { tuneFilters } from './sound-bands.js';
 import { FPS_DATA, SPATIAL_CUES } from './fps-data.js';
 
 export const MODES = { stereo: '2.0ch', surround: '7.1ch' };
@@ -70,6 +71,11 @@ const TEXT = {
     summary: $t('2026 年 10 月に足音が作り直されたばかりで公開情報が少ないため、控えめな補正にしています。'),
     tip: $t('出力モードはステレオ / ヘッドホン、「Night Mode」はオフが目安です。'),
   },
+  deltaforce: {
+    name: 'Delta Force', recommend: '2.0ch',
+    summary: $t('周波数についての公開情報がほとんど無いため、ほかのタイトルの設定の中央値を控えめにかけています。'),
+    tip: $t('出力モードは「Headphones」にしてください。ゲーム内の「HRTF」はオンとオフを聞き比べて、方向が分かりやすい方を選んでください。'),
+  },
   generic: {
     name: $t('FPS 汎用'), recommend: EITHER,
     summary: $t('10 タイトルの設定の中央値です。上記以外のタイトル向けの無難な設定として使えます。'),
@@ -93,6 +99,25 @@ function fillBands(list) {
   return DEFAULT_FC.map((fc, i) => (list[i] ? { ...list[i] } : { type: FILTER.Bypass, freq: fc, gain: 0, q: 1.414 }));
 }
 
+const FIT_GRID = logGrid(20, 20000, 24);
+const flatCurve = { freq: FIT_GRID, db: FIT_GRID.map(() => 0) };
+/**
+ * 音作りのバンドに、音の種類別の調整を足す。10 バンドに収まればそのまま並べ(特性は完全に一致)、
+ * 収まらないときは「合成した特性」を 10 バンドで近似し直す。近似で生じる全体のレベル差は offset(dB)で返す。
+ */
+function mergeBands(list, extras) {
+  if (!extras.length) return { bands: list, offset: 0 };
+  const all = [...list, ...extras];
+  if (all.length <= EQ_LIMITS.bands) return { bands: all, offset: 0 };
+  const want = channelResponse({ bands: all }, FIT_GRID, { includePreGain: false });
+  const r = autoEq({ freq: FIT_GRID, db: want.map(v => -v) }, flatCurve, { bands: EQ_LIMITS.bands, fMin: 20, fMax: 16000, maxBoost: 14, maxCut: 14, qMin: 0.4, qMax: 4, trebleWeight: 1 });
+  const bands = r.channel.bands.filter(b => b.type !== FILTER.Bypass).map(b => ({ type: b.type, freq: b.freq, gain: b.gain, q: Math.round(b.q * 100) / 100 }));
+  const got = channelResponse({ bands }, FIT_GRID, { includePreGain: false });
+  let sum = 0, n = 0;
+  FIT_GRID.forEach((f, i) => { if (f >= 300 && f <= 3000) { sum += want[i] - got[i]; n++; } });
+  return { bands, offset: sum / n };
+}
+
 // USR EQ の 5 系統の並び(本体の仕様): 0 フロント / 1 センター / 2 LFE / 3 バック / 4 サイド
 export const SURROUND_ORDER = ['front', 'center', 'lfe', 'back', 'side'];
 
@@ -101,22 +126,26 @@ export const SURROUND_ORDER = ['front', 'center', 'lfe', 'back', 'side'];
  * mode: 'stereo'(1 系統)| 'surround'(5 系統)
  * intensity: 音作りの強さ(0〜2、1 が標準)
  * spatial: 7.1ch の前後チャンネルに加える方向補正の強さ(0〜2、1 が標準)
+ * tune: 音の種類別の調整 { steps, gun, boom, voice, cue }(dB、省略時 0)。帯域は js/sound-bands.js
  */
-export function buildTitlePreset(titleId, mode, intensity = 1, spatial = 1) {
+export function buildTitlePreset(titleId, mode, intensity = 1, spatial = 1, tune = {}) {
   const data = FPS_DATA[titleId];
   if (!data) throw new Error($t('未知のタイトルです: {0}', [titleId]));
   const k = Math.min(2, Math.max(0, intensity)), s = Math.min(2, Math.max(0, spatial));
   let channels;
+  const extras = tuneFilters(titleId, tune);
+  const make = (level, list) => { const m = mergeBands(list, extras); return { preGain: level + m.offset, bands: fillBands(m.bands) }; };
   if (mode === 'stereo') {
-    channels = [{ preGain: 0, bands: fillBands(scaleGains(data.stereo, k)) }];
+    channels = [make(0, scaleGains(data.stereo, k))];
   } else if (mode === 'surround') {
     const base = scaleGains(data.surroundBase, k);
     channels = SURROUND_ORDER.map(ch => {
       // チャンネル間の音量差はプリアンプで付ける(本体の 7.1ch 個別音量には触れない)。
       // 後ろは方向補正で 4 kHz を下げる分だけ全体を上げるので、その上げ幅は補正の強さに比例させる
       const level = ch === 'back' ? data.levels.back * s : data.levels[ch] * Math.min(1, k);
-      if (ch === 'lfe') return { preGain: level, bands: fillBands([]) };
-      return { preGain: level, bands: fillBands([...base, ...scaleGains(SPATIAL_CUES[ch] ?? [], s)]) };
+      // LFE(低音専用)には、低音のうなりの調整(ローシェルフ)だけを反映する
+      if (ch === 'lfe') return { preGain: level, bands: fillBands(extras.filter(x => x.type === FILTER.LS)) };
+      return make(level, [...base, ...scaleGains(SPATIAL_CUES[ch] ?? [], s)]);
     });
   } else throw new Error($t('未知のモードです: {0}', [mode]));
   // 音割れ防止: 全チャンネル共通の量だけ下げ、チャンネル間の差は保つ

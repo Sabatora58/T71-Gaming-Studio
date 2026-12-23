@@ -14,7 +14,7 @@ export const CMD = Object.freeze({
   SetDacFilter: 0x0501, SetDacOutPwr: 0x0505, SetDacProfile: 0x0508, SetDacSwap: 0x050a,
   SetEqEnable: 0x0700, SetEqHeadroom: 0x0702, SaveEqPreset: 0x0708, LoadEqPreset: 0x0709,
   SetEqPresetName: 0x070a, ReqEqPresetName: 0x070b, RspEqPresetName: 0x070c, SetEqXfeed: 0x070d,
-  SetScreenBrightness: 0x0901, SetButtonBrightness: 0x0a00, SetVolumeMode: 0x0b00,
+  SetScreenRotate: 0x0900, SetScreenBrightness: 0x0901, SetButtonBrightness: 0x0a00, SetVolumeMode: 0x0b00,
   Notification: 0x2000, Debug: 0x2001, Warning: 0x2002,
   ReqProductionData: 0x3300, RspProductionData: 0x3301,
 });
@@ -363,7 +363,10 @@ export const build = {
     const v = Math.round(dB * 60);
     return [VOL_TYPE.sink, ch, ...be16(v & 0xffff)];
   },
-  channelMute: (ch, on) => [VOL_TYPE.mute, ch, on ? 1 : 0],
+  channelMute: (ch, on) => [VOL_TYPE.mute, ch, on ? 1 : 0],             // ch: 0=マスター
+  volumeLimit: dB => [VOL_TYPE.limit, 0, ...be16(Math.round(dB * 60) & 0xffff)],   // 本体音量の上限
+  micVolume: dB => [VOL_TYPE.micSink, 0, ...be16(Math.round(dB * 60) & 0xffff)],
+  micMute: on => [VOL_TYPE.micMute, 0, on ? 1 : 0],
   bassBoost: level => [VOL_TYPE.bassBoost, 0, clamp(level | 0, 0, 4)],
   usbMode(modeIdx, fsMode) {                                          // 0:2.0ch 1:7.1ch 2:PS5 3:Switch
     return [[0, 0, 1, 2][modeIdx], [0, 1, 0, 0][modeIdx], fsMode & 255];

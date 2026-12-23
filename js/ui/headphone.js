@@ -1,5 +1,7 @@
 // ヘッドホン補正画面: squig.link の測定データから、使用機器に合わせた SPK EQ を作る。
-import { h, app, run, toast, graph, drawGraph, legend, COLORS, saveJson, pickFiles } from './core.js';
+import { h, app, run, toast, graph, drawGraph, legend, COLORS, saveJson, pickFiles, pageHead, icon, applied } from './core.js';
+import { hex } from '../protocol.js';
+import { saveCard } from './save.js';
 import * as S from '../squig.js';
 import { autoEq, averageCurves, parseCurveText, logGrid } from '../dsp.js';
 import { FILTER, FILTER_CODE, EQ_TYPE, EQ_LIMITS } from '../protocol.js';
@@ -51,7 +53,7 @@ async function ensureIndex(force = false) {
 
 // この画面を表示中のときだけ描き直す(他の画面での入力を邪魔しない)。検索欄に入力中ならカーソルを保つ。
 function redraw() {
-  if (app.tab !== 'headphone') return;
+  if (app.tab !== 'headphone' && app.tab !== 'wizard') return;
   const typing = document.activeElement?.type === 'search';
   app.refresh();
   if (typing) { const el = document.querySelector('#main input[type=search]'); el?.focus(); el?.setSelectionRange(el.value.length, el.value.length); }
@@ -111,7 +113,7 @@ function remember() {
   saveJson('t71studio.correction.v1', app.correction);
 }
 
-export function render(root) {
+export function render(root, { embedded = false, onUse } = {}) {
   ensureIndex();
   const dev = app.device;
   const search = h('input', { type: 'search', placeholder: $t('機種名で検索(例: mangird top / hd 600)'), value: st.query, style: 'flex:1; min-width:220px', 'aria-label': $t('機種名で検索') });
@@ -164,7 +166,7 @@ export function render(root) {
       ' ', h('a', { href: 'https://squig.link/', target: '_blank', rel: 'noopener' }, 'squig.link')),
   );
 
-  const right = h('div', { class: 'card stack' }, h('h2', null, $t('2. 補正を確認して書き込む')));
+  const right = h('div', { class: 'card stack' }, h('h2', null, $t('2. 補正を確認する')));
   if (st.busy) add(right, h('p', null, $t('測定データを取得しています…')));
   else if (!st.measurement) add(right, h('div', { class: 'empty' }, $t('左で機種を選ぶと、ここに補正結果が表示されます')));
   else {
@@ -219,16 +221,13 @@ export function render(root) {
         h('details', null, h('summary', null, $t('補正フィルター({0} 個、プリアンプ {1} dB)', [a.filterCount, r.channels[0].preGain])),
           h('table', { class: 'bands' }, h('tbody', null, r.channels[0].bands.filter(b => b.type !== FILTER.Bypass).map(b =>
             h('tr', null, h('td', null, FILTER_CODE[b.type]), h('td', null, `${b.freq} Hz`), h('td', null, `${b.gain > 0 ? '+' : ''}${b.gain} dB`), h('td', null, `Q ${b.q}`)))))),
-        h('div', { class: 'row' },
-          h('button', { class: 'primary', disabled: !dev, onclick: e => run(e.target, async () => {
-            remember();
-            await dev.applyEq('spk', presetFromResult(), { enable: true });
-            app.refresh();
-          }, $t('ヘッドホン補正を SPK EQ に書き込み、読み戻して一致を確認しました')) }, $t('SPK EQ に書き込む')),
-          h('button', { onclick: () => { remember(); toast($t('この補正を記憶しました。「FPS プロファイル」でタイトル別設定と組み合わせられます'), 'ok'); app.refresh(); } }, $t('この補正を記憶する')),
+        embedded ? h('div', { class: 'row' },
+          h('button', { class: 'primary big', onclick: () => { remember(); onUse?.(); } }, icon('check', 18), $t('この補正を使う')))
+        : h('div', { class: 'row' },
+          h('button', { onclick: () => { remember(); toast($t('この補正を記憶しました。「ゲームプロファイル」でタイトル別設定と組み合わせられます'), 'ok'); app.refresh(); } }, $t('この補正を記憶する')),
           h('button', { class: 'ghost', onclick: () => { remember(); openInEditor('spk', presetFromResult(), $t('補正: {0}', [app.correction.label])); app.tab = 'eq'; app.refresh(); } }, $t('イコライザーで微調整')),
         ),
-        !dev && h('p', { class: 'muted' }, $t('T71 に接続すると書き込めます。接続前でも「記憶する」で保存しておけます。')),
+
       );
     } else if (!st.target) add(right, h('p', { class: 'note warn' }, $t('ターゲット曲線を選んでください')));
   }
@@ -236,5 +235,11 @@ export function render(root) {
     add(right, h('p', { class: 'note' }, $t('記憶中の補正: {0}(測定: {1} / ターゲット: {2})', [app.correction.label, app.correction.source, app.correction.target])));
   }
 
-  root.append(h('div', { class: 'grid cols2' }, left, right));
+  if (!embedded) root.append(pageHead($t('ヘッドホン補正'), $t('使っているイヤホン・ヘッドホンを選ぶと、測定データをもとにクセを打ち消す補正を自動で作ります。')));
+  root.append(h('div', { class: 'grid cols2' }, left, h('div', { class: 'stack' }, right,
+    !embedded && st.result && saveCard('spk', {
+      pending: () => ({ preset: presetFromResult(), enable: true, label: $t('{0} の補正', [st.item ? `${st.item.brand} ${st.item.name}`.trim() : $t('読み込んだ測定ファイル')]) }),
+      defaultName: (st.item ? `${st.item.brand} ${st.item.name}`.trim() : '').slice(0, 30),
+      onSaved: () => { remember(); applied.set('spk', { label: app.correction.label, hex: hex(dev.eq.spk.presetBytes ?? []) }); },
+    }))));
 }

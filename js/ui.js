@@ -1,5 +1,5 @@
 // 画面全体の組み立て: タブ、接続・切断、再接続、状態の定期取得。
-import { h, app, toast, run } from './ui/core.js';
+import { h, app, toast, run, icon } from './ui/core.js';
 import { T71Device } from './device.js';
 import { BridgeTransport, WebHidTransport } from './transport.js';
 import { MockTransport } from './mock.js';
@@ -8,10 +8,16 @@ import * as eqTab from './ui/eq.js';
 import * as headphoneTab from './ui/headphone.js';
 import * as fpsTab from './ui/fps.js';
 import * as libraryTab from './ui/library.js';
-import { renderHome, renderSettings } from './ui/settings.js';
+import { renderSettings } from './ui/settings.js';
+import { renderHome } from './ui/home.js';
+import * as soundTab from './ui/sound.js';
+import * as wizardTab from './ui/wizard.js';
 import { $t, localeTag, LANGUAGES, currentLanguage, setLanguage } from './i18n.js';
 
-const TABS = [['home', $t('ホーム')], ['eq', $t('イコライザー')], ['headphone', $t('ヘッドホン補正')], ['fps', $t('FPS プロファイル')], ['library', $t('プロファイル管理')], ['settings', $t('本体設定')]];
+// [id, 表示名, アイコン, 区切り線を前に入れるか]
+const TABS = [['wizard', $t('かんたん設定'), 'wand'], ['home', $t('ホーム'), 'home'], ['fps', $t('ゲームプロファイル'), 'game'], ['headphone', $t('ヘッドホン補正'), 'headphones'],
+  ['sound', $t('サウンド調整'), 'sliders'], ['eq', $t('イコライザー'), 'eq', true], ['library', $t('プロファイル管理'), 'folder'], ['settings', $t('本体設定'), 'chip']];
+const LIVE_TABS = ['home', 'sound', 'wizard'];       // 再生状態をこまめに映す画面
 const $ = id => document.getElementById(id);
 const log = [];
 let makeTransport = null;            // 再接続に使う、最後に選んだ通信路の作り方
@@ -20,6 +26,8 @@ let pollTimer = null;
 
 const actions = {
   go(tab) { app.tab = tab; render(); },
+  connect: button => run(button, connectDevice, $t('T71 に接続しました')),
+  demo: button => run(button, connectDemo, $t('デモモードを開始しました(実機には書き込みません)')),
   webHid: WebHidTransport.supported ? () => connect(() => new WebHidTransport(), false) : null,
   logText: () => log.join('\n'),
   // USB モードを切り替える。T71 が USB をつなぎ直すので、戻ってくるまで待って再接続する。
@@ -35,7 +43,8 @@ function setPill(kind, text) { const el = $('connState'); el.className = `pill $
 
 function render() {
   const tabs = $('tabs');
-  tabs.replaceChildren(...TABS.map(([id, label]) => h('button', { role: 'tab', class: app.tab === id ? 'on' : '', 'aria-selected': String(app.tab === id), onclick: () => actions.go(id) }, label)));
+  tabs.replaceChildren(...TABS.flatMap(([id, label, ic, sep]) => [sep && h('div', { class: 'sep' }),
+    h('button', { role: 'tab', class: `${id === 'wizard' ? 'cta' : ''} ${app.tab === id ? 'on' : ''}`, 'aria-selected': String(app.tab === id), onclick: () => actions.go(id) }, icon(ic), h('span', null, label))]).filter(Boolean));
   const main = $('main');
   const scroll = window.scrollY;
   // 描き直しても入力中の欄を見失わないよう、フォーカスのある欄を覚えておく(欄は aria-label か placeholder で見分ける)
@@ -45,6 +54,8 @@ function render() {
   main.replaceChildren();
   switch (app.tab) {
     case 'home': renderHome(main, actions); break;
+    case 'wizard': wizardTab.render(main, actions); break;
+    case 'sound': soundTab.render(main); break;
     case 'eq': eqTab.render(main); break;
     case 'headphone': headphoneTab.render(main); break;
     case 'fps': fpsTab.render(main); break;
@@ -76,10 +87,15 @@ function attach(dev) {
   dev.addEventListener('change', e => {
     const d = e.detail;
     if (app.device !== dev) return;
-    if (d.what === 'status') { if (app.tab === 'home') render(); return; }
+    if (d.what === 'status') {
+      // 状態は毎回どこかの値が変わる(バッファ残量など)。画面に出している値が変わったときだけ描き直す
+      const sig = statusSignature(dev);
+      if (sig !== lastSignature) { lastSignature = sig; if (LIVE_TABS.includes(app.tab) && !dragging) render(); }
+      return;
+    }
     if (app.tab === 'eq') { if (eqTab.onDeviceChange(d)) render(); return; }
     eqTab.onDeviceChange(d);
-    if (d.what === 'config' && (app.tab === 'home' || app.tab === 'settings' || app.tab === 'fps')) render();
+    if (!dragging && !dev.applying) render();
   });
   dev.addEventListener('disconnected', () => {
     stopPolling();
@@ -88,6 +104,18 @@ function attach(dev) {
     if (!reconnecting) { toast($t('T71 との接続が切れました'), 'error'); render(); }
   });
 }
+
+function statusSignature(dev) {
+  const { aud = {}, vol = {}, batt = {}, usb = {} } = dev.status;
+  return JSON.stringify([aud.state, aud.fs, aud.nCh, aud.chBitmap, aud.outMode, aud.procMode, batt.level, usb.activeMic,
+    vol.snk_master_dB60, vol.snk_masterMute, vol.snk_limit_dB60, vol.snk_lfeBoost, vol.snk_ch_dB60 && Array.from(vol.snk_ch_dB60), vol.micSnk_dB60, vol.micSnk_mute]);
+}
+let lastSignature = '';
+// スライダーをつかんでいる間は描き直さない(つかんだ部品が消えてしまうため)
+let dragging = false;
+window.addEventListener('pointerdown', e => { dragging = e.target?.type === 'range'; }, true);
+window.addEventListener('pointerup', () => { dragging = false; }, true);
+window.addEventListener('pointercancel', () => { dragging = false; }, true);
 
 async function connect(factory, isDemo) {
   makeTransport = factory;
@@ -123,16 +151,20 @@ async function waitReconnect() {
 
 function startPolling() {
   stopPolling();
-  const mask = STATUS_MASK.batt | STATUS_MASK.usb | STATUS_MASK.aud | STATUS_MASK.vol;
+  const all = STATUS_MASK.batt | STATUS_MASK.usb | STATUS_MASK.aud | STATUS_MASK.vol;
+  let tick = 0;
   pollTimer = setInterval(() => {
     const dev = app.device;
     if (!dev?.connected || dev.applying || document.hidden || reconnecting) return;
-    dev.refreshStatus(mask).catch(() => {});
-  }, 4000);
+    tick++;
+    // 再生状態を映す画面では 1.5 秒ごとに音声の状態を、それ以外は 4.5 秒ごとに全体を取り直す
+    if (tick % 3 === 0) dev.refreshStatus(all).catch(() => {});
+    else if (LIVE_TABS.includes(app.tab)) dev.refreshStatus(STATUS_MASK.aud | STATUS_MASK.vol).catch(() => {});
+  }, 1500);
 }
 function stopPolling() { clearInterval(pollTimer); pollTimer = null; }
 
-$('btnConnect').onclick = e => run(e.target, async () => {
+async function connectDevice() {
   try {
     await connect(() => new BridgeTransport(''), false);
   } catch (err) {
@@ -140,11 +172,13 @@ $('btnConnect').onclick = e => run(e.target, async () => {
     if (err instanceof TypeError && WebHidTransport.supported) { await connect(() => new WebHidTransport(), false); return; }
     throw err;
   }
-}, $t('T71 に接続しました'));
-$('btnDemo').onclick = e => run(e.target, () => {
+}
+function connectDemo() {
   const mock = new MockTransport({ delay: 4 });      // モード切り替え後の再接続でも状態を保つため 1 台を使い回す
   return connect(() => mock, true);
-}, $t('デモモードを開始しました(実機には書き込みません)'));
+}
+$('btnConnect').onclick = e => actions.connect(e.currentTarget);
+$('btnDemo').onclick = e => actions.demo(e.currentTarget);
 $('btnDisconnect').onclick = e => run(e.target, async () => { const dev = app.device; app.device = null; stopPolling(); reconnecting = true; try { await dev?.disconnect(); } finally { reconnecting = false; } eqTab.onDisconnect(); render(); });
 
 window.addEventListener('beforeunload', () => { app.device?.disconnect(); });

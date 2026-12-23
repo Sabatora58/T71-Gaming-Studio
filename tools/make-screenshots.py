@@ -22,6 +22,10 @@ SHOTS = {
     "fps-profiles": "#demo&tab=fps&lang=en",
     "device-settings": "#demo&tab=settings&lang=en",
     "fps-profiles-ja": "#demo&tab=fps&lang=ja",
+    "wizard": "#demo&tab=wizard&lang=en",
+    "sound": "#demo&tab=sound&lang=en",
+    "home-ja": "#demo&lang=ja",
+    "wizard-ja": "#demo&tab=wizard&lang=ja",
 }
 
 

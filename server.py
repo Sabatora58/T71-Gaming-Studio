@@ -333,6 +333,12 @@ class Handler(SimpleHTTPRequestHandler):
                 self._json(200, {"ok": True})
                 threading.Thread(target=self.server.shutdown, daemon=True).start()
                 return None
+            if path == "/api/open-sound-settings":
+                # Windows の「サウンド」設定を開く(開く先は固定。画面から任意のものは開けない)
+                if sys.platform != "win32":
+                    return self._json(501, {"error": "Windows 以外では開けません"})
+                os.startfile("ms-settings:sound")
+                return self._json(200, {"ok": True})
             if path == "/api/hid/send":
                 BRIDGE.send(int(payload["id"]), bytes.fromhex(payload["body"]))
                 return self._json(200, {"ok": True})

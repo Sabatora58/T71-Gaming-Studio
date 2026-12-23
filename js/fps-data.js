@@ -1,5 +1,5 @@
 // このファイルは tools/build-fps-profiles.mjs が生成します。手で編集しないでください。
-// 生成日: 2026-12-02  /  根拠: analysis/research/*.json(公開情報)と analysis/*.json(録画の実測)
+// 生成日: 2026-12-23  /  根拠: analysis/research/*.json(公開情報)と analysis/*.json(録画の実測)
 export const GRID_HZ = [20,22,25,28,32,36,40,45,50,57,63,71,80,90,101,113,127,143,160,180,202,226,254,285,320,359,403,453,508,570,640,718,806,905,1016,1140,1280,1437,1613,1810,2032,2281,2560,2874,3225,3620,4064,4561,5120,5747,6451,7241,8127,9123,10240,11494,12902,14482,16255,18246,20480];
 export const SPATIAL_CUES = {"front":[{"type":5,"freq":400,"gain":1.5,"q":1.2},{"type":5,"freq":4100,"gain":1.5,"q":1},{"type":5,"freq":1150,"gain":-1,"q":1.2}],"back":[{"type":5,"freq":1150,"gain":2.5,"q":1},{"type":5,"freq":12300,"gain":2.5,"q":1.4},{"type":5,"freq":4000,"gain":-2,"q":1},{"type":5,"freq":350,"gain":-1,"q":1.2}],"side":[],"center":[{"type":3,"freq":150,"gain":-3,"q":0.7}]};
 export const FPS_DATA = {
@@ -2144,6 +2144,170 @@ export const FPS_DATA = {
    -0.3,
    -0.3,
    -0.3,
+   -0.3
+  ]
+ },
+ "deltaforce": {
+  "stereo": [
+   {
+    "type": 3,
+    "freq": 105,
+    "gain": -1.6,
+    "q": 0.7
+   },
+   {
+    "type": 5,
+    "freq": 320,
+    "gain": -0.6,
+    "q": 0.5
+   },
+   {
+    "type": 5,
+    "freq": 3134,
+    "gain": 1,
+    "q": 0.78
+   }
+  ],
+  "surroundBase": [
+   {
+    "type": 3,
+    "freq": 105,
+    "gain": -1.6,
+    "q": 0.7
+   },
+   {
+    "type": 5,
+    "freq": 320,
+    "gain": -0.6,
+    "q": 0.5
+   },
+   {
+    "type": 5,
+    "freq": 3134,
+    "gain": 1,
+    "q": 0.78
+   }
+  ],
+  "levels": {
+   "front": 0,
+   "center": -1,
+   "lfe": -8,
+   "back": 1.5,
+   "side": 0
+  },
+  "hrtf": true,
+  "basis": {
+   "grade": "C",
+   "measured": null,
+   "presetsUsed": 0,
+   "presetsFound": 2,
+   "sourceCount": 28,
+   "researchedAt": "2026-12-23",
+   "presets": [],
+   "sources": [
+    {
+     "url": "https://playday.one/2026/12/14/1v1-an-interview-with-delta-forces-design-director-on-combats-evolution/",
+     "what": "Design director on Verity Mode mix: convolution reverb, early reflections, HDR mixing; Zen",
+     "type": "official"
+    },
+    {
+     "url": "https://patchbot.io/games/delta-force/articles/2138-major-update-season-aurora-is-coming",
+     "what": "Season Aurora notes copy (live 2026-11-10): Verity Mode (preview), MCX LT range, zipline, ",
+     "type": "official"
+    },
+    {
+     "url": "https://deltaforce.garena.com/en/news/all/YVRATP",
+     "what": "Official Season Echo notes (2026-04-21): spatial positioning of character/item sounds, hel",
+     "type": "official"
+    },
+    {
+     "url": "https://deltaforce.garena.com/en/news/all/V6J38U",
+     "what": "Official Season Break notes (2025-07-09): ability sound ranges, suppressor grades, voice l",
+     "type": "official"
+    },
+    {
+     "url": "https://mp1st.com/title-updates-and-patches/delta-force-new-season-update-war-ablaze-console-patch-1-037-105",
+     "what": "War Ablaze notes (2025-09-23): HRTF added for mobile, indoor/outdoor transitions, Tide Pri",
+     "type": "official"
+    },
+    {
+     "url": "https://mp1st.com/title-updates-and-patches/delta-force-ahsarah-update-deployed-via-patch-1-037-108",
+     "what": "Ahsarah notes (2025-11-17): door kick 50 m, ladder sounds, medical sounds across floors, r",
+     "type": "official"
+    },
+    {
+     "url": "https://www.purexbox.com/news/2025/08/delta-force-dev-announces-plans-for-lots-more-xbox-features-and-fps-improvements",
+     "what": "Console Q&A (2025-08-29): developers to optimise running and climbing sound effects",
+     "type": "official"
+    },
+    {
+     "url": "https://www.dolby.com/en-gb/experience/delta-force/",
+     "what": "Dolby page for the game: Dolby Access only, no in-game option named",
+     "type": "official"
+    }
+   ]
+  },
+  "target": [
+   -1.6,
+   -1.6,
+   -1.7,
+   -1.7,
+   -1.7,
+   -1.7,
+   -1.7,
+   -1.7,
+   -1.7,
+   -1.7,
+   -1.7,
+   -1.6,
+   -1.5,
+   -1.4,
+   -1.2,
+   -1.1,
+   -1,
+   -0.9,
+   -0.8,
+   -0.8,
+   -0.7,
+   -0.7,
+   -0.6,
+   -0.6,
+   -0.7,
+   -0.7,
+   -0.7,
+   -0.7,
+   -0.7,
+   -0.6,
+   -0.5,
+   -0.4,
+   -0.3,
+   -0.2,
+   -0.1,
+   -0.1,
+   0,
+   0.1,
+   0.3,
+   0.4,
+   0.5,
+   0.6,
+   0.7,
+   0.7,
+   0.8,
+   0.8,
+   0.7,
+   0.6,
+   0.5,
+   0.4,
+   0.3,
+   0.1,
+   0.1,
+   0,
+   -0.1,
+   -0.1,
+   -0.1,
+   -0.2,
+   -0.2,
+   -0.2,
    -0.3
   ]
  },

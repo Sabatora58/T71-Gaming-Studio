@@ -226,6 +226,8 @@ export class T71Device extends EventTarget {
   /**
    * EQ を本体へ書き込み、読み戻して一致を確認する。
    * preset: decodeEqPreset と同じ形。opts.enable / opts.headroom(dB) は省略時現状維持。
+   * opts.save = { slot, name } を付けると、書き込んだ直後に本体のカスタム枠へも保存する
+   * (7.1ch 用を一時的な固定で書くときも、固定を戻す前に保存するので、確実に書いた内容が枠に入る)。
    */
   applyEq(key, preset, opts = {}) {
     return this.#exclusive(async () => {
@@ -237,7 +239,10 @@ export class T71Device extends EventTarget {
         await this.#enterSurroundProcessing();
       }
       try {
-        return await this.#writeEq(key, preset, opts);
+        if (opts.save) this.#checkSlot(key, opts.save.slot, opts.save.name);
+        const ok = await this.#writeEq(key, preset, opts);
+        if (opts.save) await this.#saveSlot(key, opts.save.slot, opts.save.name);
+        return ok;
       } finally {
         if (restoreLock) {
           try { await this.#send(CMD.SetUsbChLock, [0]); await sleep(250); await this.refreshConfig(); } catch { /* 切断された場合など。固定がオンのまま残るだけで害はない */ }
@@ -316,15 +321,19 @@ export class T71Device extends EventTarget {
 
   // 現在の EQ をカスタム枠(slot: 0 始まり)へ保存し、名前を付ける
   savePreset(key, slot, name) {
-    return this.#exclusive(async () => {
-      if (slot < 0 || slot >= this.customSlotCount(key)) throw new DeviceError($t('保存先の番号が範囲外です'));
-      const group = EQ_GROUP[key];
-      await this.#send(CMD.SaveEqPreset, P.build.eqByte(group, P.PRESET_INDEX.Custom1 + slot));
-      await sleep(150);
-      await this.#send(CMD.SetEqPresetName, P.build.eqPresetName(group, slot, name));
-      await sleep(200);
-      await this.refreshConfig(); await this.refreshNames();
-    });
+    return this.#exclusive(async () => { this.#checkSlot(key, slot, name); await this.#saveSlot(key, slot, name); });
+  }
+  #checkSlot(key, slot, name) {
+    if (!(Number.isInteger(slot) && slot >= 0 && slot < this.customSlotCount(key))) throw new DeviceError($t('保存先の番号が範囲外です'));
+    if (!String(name ?? '').trim()) throw new DeviceError($t('保存する名前を入力してください'));
+  }
+  async #saveSlot(key, slot, name) {
+    const group = EQ_GROUP[key];
+    await this.#send(CMD.SaveEqPreset, P.build.eqByte(group, P.PRESET_INDEX.Custom1 + slot));
+    await sleep(150);
+    await this.#send(CMD.SetEqPresetName, P.build.eqPresetName(group, slot, String(name).trim()));
+    await sleep(200);
+    await this.refreshConfig(); await this.refreshNames();
   }
 
   deletePresetName(key, slot) {
@@ -349,6 +358,30 @@ export class T71Device extends EventTarget {
   }
   setBassBoost(level) {
     return this.#exclusive(async () => { await this.#send(CMD.SetVolume, P.build.bassBoost(level)); await sleep(150); await this.refreshStatus(P.STATUS_MASK.vol); });
+  }
+
+  // 音量まわりの小さな設定。送ったあと状態を読み直し、本体が受け付けた値を画面に出す
+  #volumeCommand(payload) {
+    return this.#exclusive(async () => { await this.#send(CMD.SetVolume, payload); await sleep(150); await this.refreshStatus(P.STATUS_MASK.vol); });
+  }
+  // 本体音量の上限(dB、-40〜0)。上げる方向には使わない
+  setVolumeLimit(dB) { return this.#volumeCommand(P.build.volumeLimit(Math.min(0, Math.max(-40, Math.round(dB))))); }
+  setMasterMute(on) { return this.#volumeCommand(P.build.channelMute(0, on)); }
+  setMicVolume(dB) { return this.#volumeCommand(P.build.micVolume(Math.min(12, Math.max(-12, Math.round(dB * 2) / 2)))); }
+  setMicMute(on) { return this.#volumeCommand(P.build.micMute(on)); }
+
+  // クロスフィード(USR EQ の一部。index: 0=前 1=後、value: 0〜50)。EQ が無効だと本体は受け付けない
+  setCrossfeed(index, value) {
+    return this.#exclusive(async () => {
+      if (index !== 0 && index !== 1) throw new DeviceError($t('チャンネル番号が範囲外です'));
+      await this.#send(CMD.SetEqXfeed, P.build.eqXfeed(EQ_GROUP.usr, index, value));
+      await sleep(150); await this.#readOneEq('usr');
+    });
+  }
+
+  // 画面の向き(0 か 180 度)
+  setScreenRotate(degrees) {
+    return this.#exclusive(async () => { const v = degrees ? 180 : 0; await this.#send(CMD.SetScreenRotate, [v >> 8, v & 255]); await sleep(200); await this.refreshConfig(); });
   }
 
   // 1 バイト引数の設定コマンド(DAC フィルターなど)

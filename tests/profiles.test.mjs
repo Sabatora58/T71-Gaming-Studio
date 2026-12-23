@@ -175,3 +175,41 @@ test('squig.link parsers', () => {
   assert.deepEqual(S.recommendTargets(['Harman 2018', 'Harman In-Room Flat'], 'Headphones'), { fps: 'Harman 2018', media: 'Harman 2018', voice: null });
   assert.deepEqual(S.recommendTargets(['Some Reviewer'], 'IEMs'), { fps: null, media: null, voice: null });
 });
+
+test('per-sound tuning moves the level inside that sound band, keeps the rest, and stays within 10 bands', async () => {
+  const SB = await import('../js/sound-bands.js');
+  const grid = logGrid(20, 20000, 24);
+  const at = (resp, lo, hi) => { const v = resp.filter((_, i) => grid[i] >= lo && grid[i] <= hi); return v.reduce((a, b) => a + b, 0) / v.length; };
+  for (const t of F.TITLES) {
+    const bands = SB.soundBands(t.id);
+    assert.deepEqual([...new Set(bands.map(b => b.kind))], SB.SOUND_KINDS.map(k => k.id), `${t.id}: every kind has a band`);
+    for (const b of bands) assert.ok(b.from >= 20 && b.to <= 20000 && b.from < b.to, `${t.id}: ${b.kind} range`);
+    for (const mode of ['stereo', 'surround']) {
+      const base = F.buildTitlePreset(t.id, mode);
+      const zero = F.buildTitlePreset(t.id, mode, 1, 1, { steps: 0, gun: 0 });
+      assert.deepEqual(zero, base, `${t.id} ${mode}: zero tuning changes nothing`);
+      // すべての種類を動かした最悪のケースでも、狙った合成特性との差が小さいこと
+      const tune = { steps: 4, gun: -4, boom: -6, voice: 2, cue: 3 };
+      const tuned = F.buildTitlePreset(t.id, mode, 1, 1, tune);
+      const extras = SB.tuneFilters(t.id, tune);
+      tuned.channels.forEach((ch, ci) => {
+        assert.equal(ch.bands.length, 10);
+        if (mode === 'surround' && ci === 2) return;       // LFE は低音のうなりだけ
+        const want = channelResponse({ preGain: 0, bands: [...base.channels[ci].bands, ...extras] }, grid, { includePreGain: false });
+        const got = channelResponse(ch, grid, { includePreGain: false });
+        // レベル差(プリアンプに入る分)を除いた形の誤差
+        const diff = got.map((v, i) => v - want[i]).filter((_, i) => grid[i] >= 30 && grid[i] <= 14000);
+        const mean = diff.reduce((a, b) => a + b, 0) / diff.length;
+        const rms = Math.sqrt(diff.reduce((a, v) => a + (v - mean) ** 2, 0) / diff.length);
+        assert.ok(rms < 1.0, `${t.id} ${mode} ch${ci}: shape error ${rms.toFixed(2)} dB`);
+        assert.ok(Math.max(...channelResponse(ch, grid)) <= 0.05, `${t.id} ${mode} ch${ci}: no clipping`);
+      });
+    }
+    // 足音だけ上げると、足音の帯域が上がる
+    const b0 = channelResponse(F.buildTitlePreset(t.id, 'stereo').channels[0], grid, { includePreGain: false });
+    const b1 = channelResponse(F.buildTitlePreset(t.id, 'stereo', 1, 1, { steps: 4 }).channels[0], grid, { includePreGain: false });
+    const step = bands.filter(b => b.kind === 'steps').at(-1);
+    const d = b1.map((v, i) => v - b0[i]);
+    assert.ok(at(d, step.from, step.to) > 1.5, `${t.id}: footstep band rises (${at(d, step.from, step.to).toFixed(2)} dB)`);
+  }
+});

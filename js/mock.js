@@ -16,7 +16,7 @@ function defaults() {
       sys: { armClock: 0, dspClock: 0, powerSource: 0, errCode: 0, errArg: 0, crashed: 0, _rsv: 0 },
       batt: { voltage: 4100, level: 87, _rsv1: 0, current: 0, logIndex: 0, _rsv2: 0, vin: 1, charging: 0, chgCurrent: 0, chgEnable: 1, _rsv3: 0, battTemp10: 285, dieTemp10: 310 },
       usb: { speed: 2, attach: 1, enumerated: 1, activeSpeaker: 1, activeMic: 0, chMode: 0, fsMode: 2, uacMode: 0, chgMode: 0, bitMode: 2, _rsv: 0 },
-      aud: { state: 1, nCh: 2, fs: 48000, procMode: 4, outMode: 1, chBitmap: 0, bitPerSample: 32, _rsv1: 0, rms: Array(8).fill(0), rxCbufSpace: 0, txCbufData: 0, isDoP: 0, _rsv2: 0 },
+      aud: { state: 1, nCh: 2, fs: 48000, procMode: 4, outMode: 1, chBitmap: 3, bitPerSample: 32, _rsv1: 0, rms: Array(8).fill(0), rxCbufSpace: 0, txCbufData: 0, isDoP: 0, _rsv2: 0 },
       lcd: { viewIdx: 0, on: 1, _rsv: 0 },
       vol: { ...volBlock('src_'), ...volBlock('snk_'), micSrc_dB60: 0, micSrc_mute: 0, micSrc__rsv: 0, micSnk_dB60: 0, micSnk_mute: 0, micSnk__rsv: 0, vrms_x1000: 120, mode: 0, _rsv: 0 },
       playTime: { timeInSec: 3600 * 42 },
@@ -58,6 +58,9 @@ export class MockTransport {
     this.usrByMode[this.presets[0].nCh === 5 ? 1 : 0] = this.presets[0];
     this.presets[0] = this.usrByMode[surround ? 1 : 0];
     this.dev.status.aud.procMode = (this.dev.status.aud.outMode << 2) | (surround ? 3 : 0);
+    // 実機と同じく、音声が来ているチャンネルをビットで示す(7.1ch 再生中 255 / ステレオ 3)
+    const playing71 = usb.chMode === 1 && this.playing71;
+    Object.assign(this.dev.status.aud, { chBitmap: playing71 ? 255 : 3, nCh: playing71 ? 8 : 2 });
   }
   async open() { this.isOpen = true; }
   async close() { this.isOpen = false; }
@@ -148,6 +151,13 @@ export class MockTransport {
         const v = dev.status.vol;
         if (d[0] === P.VOL_TYPE.sink && d[1] >= 1 && d[1] <= 8) { const raw = (d[2] << 8) | d[3]; v.snk_ch_dB60[d[1] - 1] = raw >= 0x8000 ? raw - 0x10000 : raw; }
         else if (d[0] === P.VOL_TYPE.bassBoost) v.snk_lfeBoost = d[2];
+        else if (d[0] === P.VOL_TYPE.limit) { const raw = (d[2] << 8) | d[3]; v.snk_limit_dB60 = raw >= 0x8000 ? raw - 0x10000 : raw; }
+        else if (d[0] === P.VOL_TYPE.micSink) { const raw = (d[2] << 8) | d[3]; v.micSnk_dB60 = raw >= 0x8000 ? raw - 0x10000 : raw; }
+        else if (d[0] === P.VOL_TYPE.micMute) v.micSnk_mute = d[2] ? 1 : 0;
+        else if (d[0] === P.VOL_TYPE.mute) {
+          if (d[1] === 0) v.snk_masterMute = d[2] ? 1 : 0;
+          else v.snk_chMuteMask = d[2] ? v.snk_chMuteMask | (1 << (d[1] - 1)) : v.snk_chMuteMask & ~(1 << (d[1] - 1));
+        }
         break;
       }
       case CMD.SetUsbMode: {
@@ -161,6 +171,13 @@ export class MockTransport {
         setTimeout(() => { if (this.isOpen) { this.isOpen = false; this.onClose('usb-mode'); } }, this.delay * 2);
         break;
       }
+      case CMD.SetEqXfeed: {
+        // 実機と同じく、EQ が有効なときだけ受け付ける
+        if (d[0] === 0 && dev.eq[0].groupCfg.enable) { const v = (d[3] << 8) | d[4]; if (d[1] & 1) this.presets[0].xfeedFront = v; if (d[1] & 2) this.presets[0].xfeedBack = v; }
+        break;
+      }
+      case CMD.SetScreenRotate: dev.config.lcd.rotateDegree = (d[0] << 8) | d[1]; this.#notifyConfig(P.CONFIG_MASK.lcd); break;
+      case CMD.SetVolumeMode: dev.status.vol.mode = d[0] & 1; break;
       case CMD.SetDacFilter: dev.config.dac.filterType = d[0]; this.#notifyConfig(P.CONFIG_MASK.dac); break;
       case CMD.SetDacOutPwr: dev.config.dac.outPwr = d[0] & 1; this.#notifyConfig(P.CONFIG_MASK.dac); break;
       case CMD.SetDacProfile: dev.config.dac.profile = dev.config.dac.profile_stat = d[0] & 3; this.#notifyConfig(P.CONFIG_MASK.dac); break;

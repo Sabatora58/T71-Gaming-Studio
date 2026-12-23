@@ -1,5 +1,6 @@
 // イコライザー画面: USR EQ / SPK EQ の編集と本体への書き込み。
-import { h, app, run, toast, graph, drawGraph, legend, COLORS, clone, download, pickFiles } from './core.js';
+import { h, app, run, toast, graph, drawGraph, legend, COLORS, clone, download, pickFiles, pageHead } from './core.js';
+import { saveCard, resetSaveState } from './save.js';
 import { CMD, FILTER, FILTER_CODE, EQ_LIMITS, USR_CHANNEL_TITLES, SPK_CHANNEL_TITLES, PRESET_INDEX, flatPreset } from '../protocol.js';
 import { logGrid, channelResponse, bandResponse, safePreGain } from '../dsp.js';
 import { presetToText, textToPreset, fitChannels } from '../profiles.js';
@@ -11,7 +12,7 @@ const TYPE_ORDER = [0, 5, 3, 4, 1, 2];
 
 // 編集中の作業コピー。本体へ書き込むまで T71 には反映されない。
 // slot / slotName: カスタム枠の選択と入力中の名前。画面を描き直しても消えないようここに持つ(slotName が null のときは保存済みの名前を表示)
-const ed = { group: 'usr', ch: 0, preset: null, enable: true, dirty: false, source: '', slot: 0, slotName: null };
+const ed = { group: 'usr', ch: 0, preset: null, enable: true, dirty: false, source: '' };
 
 export function channelTitles(group, nCh) {
   const t = group === 'usr' ? USR_CHANNEL_TITLES[nCh] : SPK_CHANNEL_TITLES[nCh];
@@ -42,7 +43,7 @@ export function onDeviceChange(detail) {
   if (detail.what === 'eq' && detail.group === ed.group && !ed.dirty) { ed.preset = null; loadFromDevice(true); return true; }
   return detail.what === 'connected' || detail.what === 'names' || detail.what === 'config';
 }
-export function onDisconnect() { ed.preset = null; ed.dirty = false; ed.slotName = null; }
+export function onDisconnect() { ed.preset = null; ed.dirty = false; resetSaveState(); }
 
 export function render(root) {
   loadFromDevice();
@@ -50,7 +51,7 @@ export function render(root) {
   const p = ed.preset, ch = p.channels[ed.ch];
   const titles = channelTitles(ed.group, p.channels.length);
   const mark = () => { ed.dirty = true; status.textContent = statusText(); canvas.repaint(); };
-  const statusText = () => (ed.dirty ? $t('未書き込みの変更があります') : $t('表示中: {0}', [ed.source]));
+  const statusText = () => (ed.dirty ? $t('まだ保存していない変更があります') : $t('表示中: {0}', [ed.source]));
   const status = h('span', { class: 'muted' }, statusText());
 
   const canvas = graph(c => {
@@ -83,30 +84,14 @@ export function render(root) {
   const preInput = h('input', { type: 'number', step: 0.1, min: -24, max: 24, value: ch.preGain, 'aria-label': $t('プリアンプ'),
     onchange: e => { ch.preGain = Math.min(24, Math.max(-24, Number(e.target.value) || 0)); e.target.value = ch.preGain; mark(); } });
 
-  const nSlots = dev ? dev.customSlotCount(ed.group) : (ed.group === 'usr' ? 10 : 20);
-  const names = dev?.eq[ed.group].names ?? {};
-  const slotSel = h('select', { 'aria-label': $t('カスタム枠') }, Array.from({ length: nSlots }, (_, i) => h('option', { value: i }, names[i] ? $t('カスタム {0}: {1}', [i + 1, names[i]]) : $t('カスタム {0}(空き)', [i + 1]))));
-  const slotName = h('input', { type: 'text', placeholder: $t('保存する名前'), maxlength: 30, style: 'width:180px' });
-  ed.slot = Math.min(ed.slot, nSlots - 1);
-  slotSel.value = String(ed.slot);
-  slotName.value = ed.slotName ?? names[ed.slot] ?? '';
-  slotName.oninput = () => { ed.slotName = slotName.value; };
-  slotSel.onchange = () => { ed.slot = Number(slotSel.value); ed.slotName = null; slotName.value = names[ed.slot] ?? ''; };
-
-  const write = async () => {
-    await dev.applyEq(ed.group, p, { enable: ed.enable });
-    ed.dirty = false; ed.source = $t('T71 の現在値');
-    app.refresh();
-  };
-
-  root.append(h('div', { class: 'stack' },
+  root.append(pageHead($t('イコライザー'), $t('10 バンドのイコライザーを自分で細かく調整できます。調整したら、下の「T71 本体に保存」で反映します。')), h('div', { class: 'stack' },
     h('div', { class: 'card stack' },
       h('div', { class: 'row between' },
         h('div', { class: 'row' },
           h('div', { class: 'seg' }, [['usr', $t('USR EQ(音作り)')], ['spk', $t('SPK EQ(機器補正)')]].map(([g, label]) =>
             h('button', { class: ed.group === g ? 'on' : '', onclick: () => {
               if (ed.dirty && !confirm($t('書き込んでいない変更があります。破棄して切り替えますか?'))) return;
-              ed.group = g; ed.preset = null; ed.dirty = false; ed.ch = 0; ed.slot = 0; ed.slotName = null; app.refresh();
+              ed.group = g; ed.preset = null; ed.dirty = false; ed.ch = 0; app.refresh();
             } }, label))),
           h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: ed.enable, onchange: e => { ed.enable = e.target.checked; mark(); } }), $t('この EQ を有効にする')),
         ),
@@ -140,7 +125,6 @@ export function render(root) {
         h('thead', null, h('tr', null, ['#', $t('種類'), $t('周波数 (Hz)'), $t('ゲイン (dB)'), '', 'Q'].map(t => h('th', null, t)))),
         h('tbody', null, rows)),
       h('div', { class: 'row' },
-        h('button', { class: 'primary', disabled: !dev, onclick: e => run(e.target, write, $t('{0} EQ を T71 に書き込み、読み戻して一致を確認しました', [ed.group === 'usr' ? 'USR' : 'SPK'])) }, $t('T71 に書き込む')),
         h('button', { disabled: !dev, onclick: e => run(e.target, async () => { await dev.refreshEq(); ed.preset = null; ed.dirty = false; app.refresh(); }, $t('T71 から読み直しました')) }, $t('T71 から読み直す')),
         h('button', { onclick: () => {
           const flat = flatPreset(p.channels.length);
@@ -157,28 +141,14 @@ export function render(root) {
         } }, $t('テキスト EQ を読み込む')),
         h('button', { class: 'ghost', onclick: () => download(`T71_${ed.group.toUpperCase()}_EQ.txt`, presetToText(p, { title: `T71 Studio ${ed.group.toUpperCase()} EQ` }), 'text/plain') }, $t('テキスト EQ で書き出す')),
       ),
-      !dev && h('p', { class: 'muted' }, $t('T71 に接続すると、現在の設定の読み込みと書き込みができます。')),
+
     ),
-    h('div', { class: 'card stack' },
-      h('h3', null, $t('T71 本体のプリセット枠')),
-      h('p', { class: 'muted' }, $t('T71 本体に保存しておくと、PC がなくても本体のボタンで呼び出せます。保存されるのは「T71 に書き込み済み」の {0} EQ です。', [ed.group === 'usr' ? 'USR' : 'SPK'])),
-      h('div', { class: 'row' }, slotSel, slotName,
-        h('button', { disabled: !dev, onclick: e => run(e.target, async () => {
-          if (ed.dirty) throw new Error($t('先に「T71 に書き込む」で現在の編集内容を書き込んでください'));
-          const name = slotName.value.trim();
-          if (!name) throw new Error($t('保存する名前を入力してください'));
-          const i = Number(slotSel.value);
-          if (names[i] && names[i] !== name && !confirm($t('カスタム {0}「{1}」を上書きしますか?', [i + 1, names[i]]))) return null;
-          await dev.savePreset(ed.group, i, name); ed.slotName = null; app.refresh();
-          return true;
-        }, r => (r ? $t('カスタム枠に保存しました') : $t('保存を取りやめました'))) }, $t('この枠に保存')),
-        h('button', { disabled: !dev, onclick: e => run(e.target, async () => {
-          if (ed.dirty && !confirm($t('書き込んでいない変更は失われます。呼び出しますか?'))) return;
-          await dev.loadPreset(ed.group, PRESET_INDEX.Custom1 + Number(slotSel.value));
-          ed.preset = null; ed.dirty = false; app.refresh();
-        }, $t('枠から呼び出しました')) }, $t('この枠を呼び出す')),
-      ),
-    ),
+    saveCard(ed.group, {
+      pending: () => (ed.dirty ? { preset: p, enable: ed.enable, label: $t('いま画面で編集している {0}', [ed.group === 'usr' ? 'USR EQ' : 'SPK EQ']) } : null),
+      onSaved: () => { ed.dirty = false; ed.source = $t('T71 の現在値'); },
+      confirmLoad: () => !ed.dirty || confirm($t('書き込んでいない変更は失われます。呼び出しますか?')),
+      onLoaded: () => { ed.preset = null; ed.dirty = false; },
+    }),
   ));
 }
 

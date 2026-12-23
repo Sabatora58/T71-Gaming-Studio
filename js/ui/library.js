@@ -1,5 +1,5 @@
 // プロファイル管理画面: 取り込み・インポート・エクスポート・適用。
-import { h, app, run, toast, download, pickFiles } from './core.js';
+import { h, app, run, toast, download, pickFiles, pageHead } from './core.js';
 import { captureProfile, applyProfile, parseImport, presetToText } from '../profiles.js';
 import { $t, localeTag, joinList } from '../i18n.js';
 
@@ -17,7 +17,7 @@ export function render(root) {
     oninput: e => { draftName = e.target.value; } });
   const items = app.library.items;
 
-  root.append(h('div', { class: 'stack' },
+  root.append(pageHead($t('プロファイル管理'), $t('設定をひとまとめにして PC に保存・復元できます。ファイルにして共有することもできます。')), h('div', { class: 'stack' },
     h('div', { class: 'grid cols2' },
       h('div', { class: 'card stack' },
         h('h2', null, $t('いまの T71 の設定を取り込む')),
@@ -68,7 +68,7 @@ export function render(root) {
           p.spk && h('button', { class: 'small ghost', title: $t('AutoEq / 公式ツールと互換のテキスト形式'), onclick: () => download(`${p.name}_SPK.txt`, presetToText(p.spk.preset, { title: p.name }), 'text/plain') }, $t('SPK をテキストで')),
           h('button', { class: 'small ghost danger', onclick: () => { if (confirm($t('「{0}」を削除しますか?', [p.name]))) { app.library.remove(id); app.refresh(); } } }, $t('削除')),
         ),
-      )) : h('div', { class: 'empty' }, $t('まだプロファイルがありません。上の「取り込む」や「FPS プロファイル」から追加できます')),
+      )) : h('div', { class: 'empty' }, $t('まだプロファイルがありません。上の「取り込む」や「ゲームプロファイル」から追加できます')),
     ),
   ));
 }

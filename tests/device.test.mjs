@@ -176,3 +176,49 @@ test('a 7.1ch preset is refused when the USB mode itself is 2.0ch', async () => 
   await assert.rejects(dev.applyEq('usr', P.flatPreset(5)), /5 チャンネル用/);
   await dev.disconnect();
 });
+
+test('volume limit, mute, mic and crossfeed commands use the official payloads and are clamped', async () => {
+  const { t, dev } = await connected();
+  t.sent.length = 0;
+  await dev.setVolumeLimit(-6);
+  await dev.setVolumeLimit(+10);                           // 上げる方向は 0 dB で頭打ち
+  await dev.setMasterMute(true);
+  await dev.setMicVolume(3.2);                             // 0.5 dB 刻みに丸める → 3.0
+  await dev.setMicVolume(-99);
+  await dev.setMicMute(true);
+  const vols = t.sent.filter(s => s.cmd === P.CMD.SetVolume).map(s => [...s.data]);
+  assert.deepEqual(vols, [[4, 0, 0xfe, 0x98], [4, 0, 0, 0], [8, 0, 1], [32, 0, 0, 180], [32, 0, 0xfd, 0x30], [64, 0, 1]]);
+  assert.equal(dev.status.vol.snk_limit_dB60, 0);
+  assert.equal(dev.status.vol.snk_masterMute, 1);
+  assert.equal(dev.status.vol.micSnk_dB60, -720);
+  assert.equal(dev.status.vol.micSnk_mute, 1);
+  await dev.setEqEnable('usr', true);
+  await dev.setCrossfeed(0, 22);
+  assert.equal(dev.eq.usr.preset.xfeedFront, 22);
+  await dev.setCrossfeed(0, 999);
+  assert.equal(dev.eq.usr.preset.xfeedFront, 50);
+  await assert.rejects(dev.setCrossfeed(2, 1), /範囲外/);
+  await dev.setScreenRotate(180);
+  assert.equal(dev.config.lcd.rotateDegree, 180);
+  await dev.disconnect();
+});
+
+test('applyEq with save stores the written EQ in a custom slot while the temporary 7.1 lock is still held', async () => {
+  const { t, dev } = await connected();
+  await dev.setUsbMode(1);
+  await new Promise(r => setTimeout(r, 30));
+  t.playing71 = false; t.syncProcessing();
+  await dev.connect();
+  assert.equal(dev.usbModeIndex, 1);
+  assert.equal(dev.expectedChannels('usr'), 1);            // 固定オフ・7.1ch の音声なし → 2.0ch 処理
+  const preset = P.flatPreset(5);
+  preset.channels[3].bands[0] = { ...preset.channels[3].bands[0], type: P.FILTER.Peak, gain: 2.5 };
+  t.sent.length = 0;
+  await dev.applyEq('usr', preset, { enable: true, save: { slot: 2, name: ' Apex 7.1 ' } });
+  const order = t.sent.filter(s => [P.CMD.SetUsbChLock, P.CMD.SaveEqPreset, P.CMD.SetEqPresetName].includes(s.cmd)).map(s => s.cmd);
+  assert.deepEqual(order, [P.CMD.SetUsbChLock, P.CMD.SaveEqPreset, P.CMD.SetEqPresetName, P.CMD.SetUsbChLock]);
+  assert.equal(dev.config.usb.chLock, 0);                  // 固定は元に戻る
+  await assert.rejects(dev.applyEq('spk', P.flatPreset(2), { save: { slot: 0, name: '  ' } }), /名前/);
+  await assert.rejects(dev.applyEq('spk', P.flatPreset(2), { save: { slot: 99, name: 'x' } }), /範囲外/);
+  await dev.disconnect();
+});

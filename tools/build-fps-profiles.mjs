@@ -21,7 +21,7 @@ import { deriveTarget } from './derive-eq.mjs';
 
 const root = new URL('../', import.meta.url);
 const PK = FILTER.Peak;
-const TITLE_ORDER = ['apex', 'valorant', 'cs2', 'fortnite', 'cod', 'r6', 'ow2', 'pubg', 'tarkov', 'finals'];
+const TITLE_ORDER = ['apex', 'valorant', 'cs2', 'fortnite', 'cod', 'r6', 'ow2', 'pubg', 'tarkov', 'finals', 'deltaforce'];
 
 // タイトルごとの制約。根拠は analysis/research/<id>.json の該当項目。
 //   scale        : 合意カーブに掛ける係数(根拠が弱いほど小さく)
@@ -30,6 +30,7 @@ const TITLE_ORDER = ['apex', 'valorant', 'cs2', 'fortnite', 'cod', 'r6', 'ow2', 
 //   qMax         : フィルターの鋭さの上限(上下の手がかりが音程・音色にあるタイトルは緩やかにする)
 //   hrtf         : ゲーム側にヘッドホン用の立体音響がある(2.0ch では 5〜12 kHz の手がかりを崩さない)
 //   lfe / center : 7.1ch でのチャンネル音量の差(dB)
+//   fallback     : 数値つきの公開 EQ プリセットも実測も無いタイトル。ほかのタイトルの目標カーブの中央値に scale を掛けて使う
 const RULES = {
   apex: { scale: 0.6, measuredWeight: 1.4, protectBody: [180, 450], trebleCap: [6000, 1.0], qMax: 2, hrtf: false, lfe: -8, center: -1.5 },
   valorant: { scale: 0.9, protectBody: [100, 450], qMax: 2, hrtf: true, lfe: -6, center: -1 },
@@ -41,6 +42,8 @@ const RULES = {
   pubg: { scale: 0.8, protectBody: [120, 200], qMax: 2, hrtf: true, lfe: -8, center: -1 },
   tarkov: { scale: 0.8, protectBody: [200, 400], qMax: 2, hrtf: true, lfe: -6, center: -1 },
   finals: { scale: 0.6, qMax: 1.4, hrtf: false, lfe: -8, center: -1 },
+  // Delta Force: 周波数の公開値は 1 件の意見のみ(analysis/research/deltaforce.json)。ゲーム内に HRTF の切り替えがある
+  deltaforce: { fallback: true, scale: 0.6, qMax: 1.4, hrtf: true, lfe: -8, center: -1 },
 };
 
 // 方向決定帯域にもとづくチャンネル別の補正(dB、1.0 = 標準の強さ)
@@ -62,11 +65,12 @@ const interp = (xs, ys, x) => {
   return ys[k - 1] + (ys[k] - ys[k - 1]) * Math.log(x / xs[k - 1]) / Math.log(xs[k] / xs[k - 1]);
 };
 
-function titleTarget(id, research) {
+function titleTarget(id, research, fallbackTarget) {
   const rule = RULES[id];
   const cons = consensus(research);
   let t = GRID.map(() => 0);
   if (cons.median) t = smooth(cons.median, 2).map(v => v * rule.scale);
+  else if (rule.fallback) t = fallbackTarget.map(v => v * rule.scale);
   let measured = null;
   const mPath = new URL(`analysis/${id}.json`, root);
   if (existsSync(mPath)) {
@@ -91,9 +95,9 @@ function fit(target, { qMax, bands = 8 }) {
   return r.channel.bands.filter(b => b.type !== FILTER.Bypass).map(b => ({ type: b.type, freq: b.freq, gain: b.gain, q: Math.round(b.q * 100) / 100 }));
 }
 
-function buildTitle(id, research) {
+function buildTitle(id, research, fallbackTarget) {
   const rule = RULES[id];
-  const { target, cons, measured } = titleTarget(id, research);
+  const { target, cons, measured } = titleTarget(id, research, fallbackTarget);
   // 2.0ch: ゲーム側の HRTF がある場合は 5〜12 kHz(高さ・前後の手がかり)を ±2 dB 以内に抑え、鋭さも 1.4 までにする
   const stereoTarget = rule.hrtf ? target.map((v, i) => (GRID[i] >= 5000 && GRID[i] <= 12500 ? clamp(v, -2, 2) : v)) : target;
   const stereo = fit(stereoTarget, { qMax: rule.hrtf ? Math.min(rule.qMax, 1.4) : rule.qMax });
@@ -118,13 +122,18 @@ function buildTitle(id, research) {
 
 const research = loadResearch();
 const out = {};
-for (const id of TITLE_ORDER) {
-  if (!research[id]) throw new Error(`調査結果がありません: ${id}`);
-  out[id] = buildTitle(id, research[id]);
+const OWN = TITLE_ORDER.filter(id => !RULES[id].fallback);      // 自前の根拠(公開プリセット・実測)でカーブを作れるタイトル
+for (const id of TITLE_ORDER) if (!research[id]) throw new Error(`調査結果がありません: ${id}`);
+for (const id of OWN) out[id] = buildTitle(id, research[id]);
+const median = GRID.map((_, i) => { const v = OWN.map(id => out[id].target[i]).sort((a, b) => a - b); const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; });
+for (const id of TITLE_ORDER) if (RULES[id].fallback) {
+  if (consensus(research[id]).median) throw new Error(`${id}: 公開プリセットが見つかったので fallback を外してください`);
+  out[id] = buildTitle(id, research[id], median);
 }
+for (const id of TITLE_ORDER) { const v = out[id]; delete out[id]; out[id] = v; }      // 表示順に並べ直す
 // 汎用: 全タイトルの目標カーブの中央値
 {
-  const med = GRID.map((_, i) => { const v = TITLE_ORDER.map(id => out[id].target[i]).sort((a, b) => a - b); return (v[4] + v[5]) / 2; });
+  const med = median;
   out.generic = {
     stereo: fit(med, { qMax: 1.4 }), surroundBase: fit(med, { qMax: 1.4, bands: 6 }), levels: { front: 0, center: -1, lfe: -6, back: BACK_LEVEL, side: 0 }, hrtf: false,
     basis: { grade: 'C', measured: null, presetsUsed: 0, presetsFound: 0, sourceCount: 0, researchedAt: null, presets: [], sources: [] },
