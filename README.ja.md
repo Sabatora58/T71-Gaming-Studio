@@ -30,7 +30,15 @@
 
 そのほかの画面: [かんたん設定](docs/screenshots/wizard-ja.png) ・ [ゲームプロファイル](docs/screenshots/fps-profiles-ja.png)
 
-## ダウンロードと起動
+## Web 版(インストール不要)
+
+**https://sabatora58.github.io/T71-Gaming-Studio/** を PC の **Chrome か Edge** で開き、**T71 に接続** を押します。ブラウザに機器の一覧が出るので Qudelix-T71 を選んでください。
+
+- ブラウザの WebHID という機能で T71 と直接通信します。Firefox・Safari・スマートフォンでは接続できません(その場合は下の EXE 版をお使いください)
+- 常に最新版が開きます。保存したプロファイルはそのブラウザの中に保存され、EXE 版とは共有されません
+- 「Windows のサウンド設定を開く」ボタンだけは Web 版にはありません
+
+## ダウンロードと起動(EXE 版)
 
 1. [Releases](../../releases) から `T71GamingStudio.exe` をダウンロードします。インストール不要で、ほかに入れるものもありません
 2. T71 を USB でつなぎます。公式ツール(Qudelix 拡張機能)のタブが開いていたら閉じてください(同時に操作すると設定が食い違います)

@@ -1,5 +1,5 @@
 // かんたん設定: 接続 → ヘッドホン → ゲームと方式 → 書き込み、の順に案内する。
-import { h, app, run, card, chip, icon, go, pageHead, applied } from './core.js';
+import { h, app, run, card, chip, icon, go, pageHead, applied, WEB } from './core.js';
 import { hex } from '../protocol.js';
 import { TITLES, titleById } from '../fps-profiles.js';
 import { captureProfile } from '../profiles.js';
@@ -152,7 +152,7 @@ function stepDone() {
           check('1', $t('Windows の出力先を T71 にする'), surround
             ? $t('サウンド設定で Qudelix-T71 を既定の出力にし、スピーカーの構成を「7.1 サラウンド」にします。Windows の立体音響(Windows Sonic など)はオフにします。')
             : $t('サウンド設定で Qudelix-T71 を既定の出力にします。Windows の立体音響(Windows Sonic など)はオフにします。'),
-            location.protocol.startsWith('http') && h('div', { class: 'row' }, h('button', { class: 'small', onclick: e => run(e.currentTarget, async () => {
+            !WEB && location.protocol.startsWith('http') && h('div', { class: 'row' }, h('button', { class: 'small', onclick: e => run(e.currentTarget, async () => {
               const res = await fetch('/api/open-sound-settings', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-T71-Studio': '1' }, body: '{}' });
               if (!res.ok) throw new Error($t('サウンド設定を開けませんでした。Windows の「設定 → システム → サウンド」から開いてください'));
             }) }, $t('Windows のサウンド設定を開く')))),

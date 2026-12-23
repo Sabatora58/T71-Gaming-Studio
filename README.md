@@ -30,7 +30,15 @@ Languages: 日本語, English, 简体中文, 繁體中文, 한국어, Español, 
 
 More screenshots: [quick setup](docs/screenshots/wizard.png) · [game profiles](docs/screenshots/fps-profiles.png) · [sound tuning](docs/screenshots/sound.png) · [equalizer](docs/screenshots/equalizer.png) · [device settings](docs/screenshots/device-settings.png)
 
-## Download and run
+## Web version (nothing to install)
+
+Open **https://sabatora58.github.io/T71-Gaming-Studio/** in **Chrome or Edge** on a PC and click **Connect to T71**. The browser shows a list of devices; pick Qudelix-T71.
+
+- It talks to the T71 directly through the browser's WebHID. Firefox, Safari and phones cannot connect (use the EXE below instead).
+- You always get the latest version. Saved profiles live in that browser and are not shared with the EXE.
+- The only thing missing is the button that opens the Windows sound settings.
+
+## Download and run (EXE)
 
 1. Download `T71GamingStudio.exe` from the [Releases](../../releases) page. No installation, and nothing else to install.
 2. Connect the T71 by USB. Close the official Qudelix app tab if it is open (two apps changing settings at once will disagree).

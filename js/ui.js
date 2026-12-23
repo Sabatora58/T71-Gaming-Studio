@@ -1,5 +1,5 @@
 // 画面全体の組み立て: タブ、接続・切断、再接続、状態の定期取得。
-import { h, app, toast, run, icon } from './ui/core.js';
+import { h, app, toast, run, icon, WEB } from './ui/core.js';
 import { T71Device } from './device.js';
 import { BridgeTransport, WebHidTransport } from './transport.js';
 import { MockTransport } from './mock.js';
@@ -28,7 +28,9 @@ const actions = {
   go(tab) { app.tab = tab; render(); },
   connect: button => run(button, connectDevice, $t('T71 に接続しました')),
   demo: button => run(button, connectDemo, $t('デモモードを開始しました(実機には書き込みません)')),
-  webHid: WebHidTransport.supported ? () => connect(() => new WebHidTransport(), false) : null,
+  // Web 版では「T71 に接続」が WebHID でつなぐので、予備のボタンは出さない
+  webHid: WebHidTransport.supported && !WEB ? () => connect(() => new WebHidTransport(), false) : null,
+  canConnect: !WEB || WebHidTransport.supported,
   logText: () => log.join('\n'),
   // USB モードを切り替える。T71 が USB をつなぎ直すので、戻ってくるまで待って再接続する。
   async switchUsbMode(index) {
@@ -165,6 +167,11 @@ function startPolling() {
 function stopPolling() { clearInterval(pollTimer); pollTimer = null; }
 
 async function connectDevice() {
+  if (WEB) {
+    if (!WebHidTransport.supported) throw new Error($t('このブラウザでは T71 に接続できません。PC の Chrome か Edge で開くか、EXE 版をお使いください。'));
+    await connect(() => new WebHidTransport(), false);
+    return;
+  }
   try {
     await connect(() => new BridgeTransport(''), false);
   } catch (err) {
@@ -206,6 +213,7 @@ langSelect.onchange = () => {
 let updating = false;
 const apiHeaders = { 'Content-Type': 'application/json', 'X-T71-Studio': '1' };
 async function checkUpdate() {
+  if (WEB) { $('appVersion').textContent = $t('Web 版'); return; }      // Web 版は開くたびに最新なので、更新の確認は要らない
   if (!location.protocol.startsWith('http')) return;
   let info;
   try { info = await (await fetch('/api/update/check', { headers: apiHeaders })).json(); } catch { return; }
@@ -257,7 +265,7 @@ checkUpdate();
 // ---- アプリとしての寿命: 画面が開いているあいだサーバーと 1 本つないでおく(サーバーは全画面が閉じられたら終了する)
 let quitting = false;
 async function keepAlive() {
-  if (!location.protocol.startsWith('http')) return;
+  if (WEB || !location.protocol.startsWith('http')) return;
   let failures = 0;
   while (!quitting) {
     try {

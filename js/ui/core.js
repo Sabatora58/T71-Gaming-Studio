@@ -40,6 +40,14 @@ export async function run(button, fn, okMessage) {
   } finally { if (button) button.disabled = prev ?? false; }
 }
 
+// Web 版(GitHub Pages など、このアプリのローカルサーバー以外から配信されている画面)かどうか。
+// Web 版ではサーバーの機能(HID の仲介・更新・終了・Windows の設定を開く)が無いので、WebHID だけで動かす。
+// アドレスに #web を付けると、ローカルでも Web 版の動作を確かめられる。
+export const WEB = typeof location !== 'undefined'
+  && ((location.protocol === 'https:' || (location.protocol === 'http:' && !['127.0.0.1', 'localhost'].includes(location.hostname)))
+    || /(?:^|[#&])web(?:&|$)/.test(location.hash));
+export const RELEASES_URL = 'https://github.com/Sabatora58/T71-Gaming-Studio/releases/latest';
+
 export const app = {
   device: null,                 // 接続中の T71Device(未接続なら null)
   demo: false,

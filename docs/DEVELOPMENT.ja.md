@@ -185,3 +185,10 @@ node tools/squig-check.mjs "機種名"   # squig.link 連携の確認
 - リリースには EXE を 1 つ添付する(`.exe` で終わる最初の添付を使う)
 - 調べる先は `updater.REPOS` に固定。添付の URL が github.com の当該リポジトリのリリース以外なら受け付けない
 - テスト: `python -m unittest discover -s tests -p "test_*.py"`(この PC 内の試験用サーバーを使い、外部とは通信しない)
+
+## Web 版
+
+- GitHub Pages が `main` ブランチのルートをそのまま配信する(https://sabatora58.github.io/T71-Gaming-Studio/)。**`main` に push した内容がそのまま Web 版になる**ので、公開してよい状態だけを push する
+- `.nojekyll` は Pages に Jekyll の変換をさせないためのファイル(消さない)
+- 画面側は `js/ui/core.js` の `WEB` で Web 版かどうかを判定し、サーバーの機能(HID の仲介・更新・終了・Windows の設定を開く)を使わず WebHID だけで動く
+- ローカルでは、アドレスに `#web` を付けると Web 版の動作を確かめられる

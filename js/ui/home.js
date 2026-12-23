@@ -1,5 +1,5 @@
 // ホーム: つないだ T71 の状態がひと目で分かり、よく使う操作(ゲームの切り替え・EQ のオン/オフ)にすぐ届く画面。
-import { h, app, run, card, toggle, chip, icon, go, applied, pageHead } from './core.js';
+import { h, app, run, card, toggle, chip, icon, go, applied, pageHead, WEB, RELEASES_URL } from './core.js';
 import { hex, PRESET_INDEX } from '../protocol.js';
 import { deviceMode, MODE_LABEL } from './fps.js';
 import { speakerMap, deviceArt, usbModeName, OUT_PORT } from './parts.js';
@@ -27,6 +27,8 @@ function welcome(root, actions) {
         h('div', { class: 'row' },
           h('button', { class: 'primary big', onclick: e => actions.connect(e.currentTarget) }, icon('usb', 18), $t('T71 に接続')),
           h('button', { class: 'big ghost', title: $t('実機なしで画面を試せます。設定は T71 に書き込まれません'), onclick: e => actions.demo(e.currentTarget) }, $t('デモモード'))),
+        !actions.canConnect && h('div', { class: 'note warn' }, $t('このブラウザでは T71 に接続できません。PC の Chrome か Edge で開くか、EXE 版をお使いください。'), ' ',
+          h('a', { href: RELEASES_URL, target: '_blank', rel: 'noopener' }, $t('EXE 版をダウンロード'))),
         actions.webHid && h('small', null, h('button', { class: 'small ghost', onclick: actions.webHid }, $t('ブラウザから直接つなぐ(WebHID)')),
           ' ', $t('ローカルサーバー経由でつながらないときの予備の方法です(Chrome / Edge)')))),
     h('div', { class: 'grid cols2', style: 'margin-top:14px' },
@@ -34,7 +36,7 @@ function welcome(root, actions) {
         h('div', { class: 'save-steps' },
           step('1', $t('T71 を USB で PC につなぎます'), $t('充電専用ではなく、データ通信ができるケーブルを使ってください。')),
           step('2', $t('公式ツールを閉じます'), $t('公式ツール(Qudelix 拡張機能)のタブが開いていたら閉じます(同時に操作すると設定が食い違います)')),
-          step('3', $t('「T71 に接続」を押します'), $t('つながったら「かんたん設定」が、ヘッドホン選びからゲーム用の音作りまで順番に案内します。')))),
+          step('3', $t('「T71 に接続」を押します'), (WEB ? $t('ブラウザに機器の一覧が出るので、Qudelix-T71 を選んで「接続」を押します。') + ' ' : '') + $t('つながったら「かんたん設定」が、ヘッドホン選びからゲーム用の音作りまで順番に案内します。')))),
       card(['bolt', $t('できること')],
         h('dl', { class: 'kv' },
           h('dt', null, $t('かんたん設定')), h('dd', null, $t('質問に答えていくだけで、ヘッドホンとゲームに合わせた設定が完成')),
