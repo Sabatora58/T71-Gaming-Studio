@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import traceback  # noqa: F401  更新で EXE を入れ替えたあとは未読み込みの標準モジュールを読めなくなるため、エラー表示用に先に読み込んでおく
 import urllib.parse
 import urllib.request
 import webbrowser
@@ -349,8 +350,12 @@ class Handler(SimpleHTTPRequestHandler):
                 except OSError as e:
                     return self._json(409, {"error": f"更新を取得できませんでした: {e}", "code": "update-failed"})
                 self.server.restart_exe = sys.executable
-                self._json(200, {"ok": True, "version": version})
-                threading.Thread(target=self.server.shutdown, daemon=True).start()
+                try:
+                    self._json(200, {"ok": True, "version": version})
+                except OSError:
+                    pass                 # 更新中に画面が閉じられて返事を送れなくても、新しい版での起動し直しは続ける
+                finally:
+                    threading.Thread(target=self.server.shutdown, daemon=True).start()
                 return None
             if path == "/api/open-sound-settings":
                 # Windows の「サウンド」設定を開く(開く先は固定。画面から任意のものは開けない)
