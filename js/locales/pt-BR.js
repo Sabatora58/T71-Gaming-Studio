@@ -121,6 +121,8 @@ export default {
   "ローカルサーバーがエラーを返しました ({0})": "O servidor local retornou um erro ({0})",
   "ローカルサーバーの受信チャンネルを開けませんでした": "Não foi possível abrir o canal de recepção do servidor local",
   "このブラウザは WebHID に対応していません(Chrome か Edge を使ってください)": "Este navegador não é compatível com WebHID (use Chrome ou Edge)",
+  "T71 は選ばれましたが、設定用の通信口が見つかりません(検出: {0})": "O T71 foi selecionado, mas a interface de configuração não foi encontrada (detectado: {0})",
+  "T71 が選択されませんでした。一覧に Qudelix-T71 が出ないときは、USB をつなぎ直してください。スマートフォンでは、本体設定の OTG 接続がオンになっているかも確認してください。": "Nenhum T71 foi selecionado. Se o Qudelix-T71 não aparecer na lista, reconecte o cabo USB. No celular, verifique também se a conexão OTG está ativada nas configurações.",
   "T71 が選択されませんでした": "Nenhum T71 foi selecionado",
   "T71 の送信用レポートが見つかりません": "Relatório de saída do T71 não encontrado",
   "かんたん設定": "Configuração rápida",
