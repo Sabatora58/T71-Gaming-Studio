@@ -8,17 +8,20 @@ import { $t } from '../i18n.js';
 
 // 枠の選択と入力中の名前は、画面を描き直しても消えないようここに持つ(name が null のときは既定の名前を表示)
 const st = { usr: { slot: null, name: null }, spk: { slot: null, name: null } };
-export function resetSaveState() { for (const k of ['usr', 'spk']) st[k] = { slot: null, name: null }; corr.slot = null; }
+export function resetSaveState() { for (const k of ['usr', 'spk']) st[k] = { slot: null, name: null }; corr.slot = null; corr.name = null; }
 
-// ---- ヘッドホン補正(SPK EQ)をゲームプロファイルと一緒に保存するときの保存先 ----
+// ---- ヘッドホン補正(SPK EQ)をかんたん設定でゲームプロファイルと一緒に保存するときの保存先 ----
 // 枠は自動で決める: 同じ名前の枠があればそこ(上書きしても内容は同じ)、なければ最初の空き枠。ユーザーが選び直した枠は corr.slot に持つ。
-const corr = { slot: null };
+// 名前は機器名が既定で、ユーザーが入力した名前は corr.name に持つ(別の機器の補正に変わったら既定に戻す)。
+const corr = { slot: null, name: null, label: null };
 /** 補正の保存先 { slot, name, names, count }。補正が未選択なら null */
 export function correctionTarget() {
   const dev = app.device, c = app.correction;
   if (!dev || !c) return null;
   const count = dev.customSlotCount('spk'), names = dev.eq.spk.names ?? {};
-  const name = (String(c.label).trim() || 'Headphone').slice(0, 30);
+  if (corr.label !== c.label) { corr.label = c.label; corr.name = null; }
+  const fallback = (String(c.label).trim() || 'Headphone').slice(0, 30);
+  const name = (corr.name ?? '').trim().slice(0, 30) || fallback;      // 空欄なら機器名
   let slot = corr.slot;
   if (slot === null || slot >= count) {
     const all = Array.from({ length: count }, (_, i) => i);
@@ -26,15 +29,19 @@ export function correctionTarget() {
   }
   return { slot, name, names, count };
 }
-/** 補正の保存先を選ぶ欄(ゲームプロファイルの保存カードと、かんたん設定で使う) */
+/** 補正の保存先の枠と名前を決める欄(かんたん設定で使う) */
 export function correctionSlotPicker() {
   const t = correctionTarget();
   if (!t) return null;
   return h('div', { class: 'stack corr-slot' },
     h('label', { for: 'corrSlot', class: 'lbl' }, h('strong', null, $t('ヘッドホン補正の保存先(SPK EQ)'))),
-    h('select', { id: 'corrSlot', onchange: e => { corr.slot = Number(e.target.value); app.refresh(); } }, Array.from({ length: t.count }, (_, i) =>
-      h('option', { value: i, selected: t.slot === i }, t.names[i] ? $t('カスタム {0}: {1}', [i + 1, t.names[i]]) : $t('カスタム {0}(空き)', [i + 1])))),
-    h('small', null, $t('「{0}」という名前で SPK EQ の枠にも保存します。', [t.name])));
+    h('div', { class: 'row' },
+      h('select', { id: 'corrSlot', onchange: e => { corr.slot = Number(e.target.value); app.refresh(); } }, Array.from({ length: t.count }, (_, i) =>
+        h('option', { value: i, selected: t.slot === i }, t.names[i] ? $t('カスタム {0}: {1}', [i + 1, t.names[i]]) : $t('カスタム {0}(空き)', [i + 1])))),
+      // 入力中に枠の自動選択が動いて保存先が変わらないよう、表示している枠をここで確定する(描き直さないので入力は途切れない)
+      h('input', { type: 'text', maxlength: 30, value: corr.name ?? t.name, placeholder: $t('保存する名前'), 'aria-label': $t('本体に保存する名前({0})', ['SPK EQ']), style: 'flex:1; min-width:180px',
+        oninput: e => { corr.name = e.target.value; corr.slot = t.slot; } })),
+    h('small', null, $t('T71 の画面に表示される名前です(30 文字まで)。')));
 }
 /** 別の名前が入っている枠に補正を保存しようとしているとき、上書きしてよいか尋ねる(取りやめなら false) */
 export function confirmCorrectionOverwrite() {
