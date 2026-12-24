@@ -141,7 +141,7 @@ export default {
   "再接続中…": "Reconnecting…",
   "USB モードを切り替えて再接続しました": "USB mode switched and reconnected",
   "T71 に再接続できませんでした。USB をつなぎ直してから「T71 に接続」を押してください({0})": "Could not reconnect to T71. Replug the USB cable, then press “Connect to T71” ({0})",
-  "このブラウザでは T71 に接続できません。PC の Chrome か Edge で開くか、EXE 版をお使いください。": "This browser cannot connect to the T71. Open this page in Chrome or Edge on a PC, or use the EXE version.",
+  "このブラウザでは T71 に接続できません。PC の Chrome / Edge か、Android 17 以降の Chrome で開いてください。iPhone / iPad では接続できません。": "This browser cannot connect to the T71. Open this page in Chrome or Edge on a PC, or in Chrome on Android 17 or later. iPhone and iPad cannot connect.",
   "実機なしで画面を試せます。設定は T71 に書き込まれません": "Try the screens without a device. Settings are not written to T71",
   "切断": "Disconnect",
   "Qudelix-T71 用・非公式": "Unofficial · for Qudelix-T71",

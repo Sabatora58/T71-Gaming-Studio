@@ -32,9 +32,9 @@
 
 ## Web 版(インストール不要)
 
-**https://sabatora58.github.io/T71-Gaming-Studio/** を PC の **Chrome か Edge** で開き、**T71 に接続** を押します。ブラウザに機器の一覧が出るので Qudelix-T71 を選んでください。
+**https://sabatora58.github.io/T71-Gaming-Studio/** を PC の **Chrome か Edge**、または **Android 17 以降の Chrome(158 以降)** で開き、**T71 に接続** を押します。ブラウザに機器の一覧が出るので Qudelix-T71 を選んでください。
 
-- ブラウザの WebHID という機能で T71 と直接通信します。Firefox・Safari・スマートフォンでは接続できません(その場合は下の EXE 版をお使いください)
+- ブラウザの WebHID という機能で T71 と直接通信します。Firefox・Safari・iPhone / iPad では接続できません(iOS のブラウザには WebHID がありません。PC では下の EXE 版も使えます)。Android は USB でつないで使います(Android 17 より前では接続できません)
 - 常に最新版が開きます。保存したプロファイルはそのブラウザの中に保存され、EXE 版とは共有されません
 - 「Windows のサウンド設定を開く」ボタンだけは Web 版にはありません
 

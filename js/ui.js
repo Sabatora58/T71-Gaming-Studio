@@ -168,7 +168,7 @@ function stopPolling() { clearInterval(pollTimer); pollTimer = null; }
 
 async function connectDevice() {
   if (WEB) {
-    if (!WebHidTransport.supported) throw new Error($t('このブラウザでは T71 に接続できません。PC の Chrome か Edge で開くか、EXE 版をお使いください。'));
+    if (!WebHidTransport.supported) throw new Error($t('このブラウザでは T71 に接続できません。PC の Chrome / Edge か、Android 17 以降の Chrome で開いてください。iPhone / iPad では接続できません。'));
     await connect(() => new WebHidTransport(), false);
     return;
   }
