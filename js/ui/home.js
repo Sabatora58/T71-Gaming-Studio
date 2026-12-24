@@ -27,7 +27,7 @@ function welcome(root, actions) {
         h('div', { class: 'row' },
           h('button', { class: 'primary big', onclick: e => actions.connect(e.currentTarget) }, icon('usb', 18), $t('T71 に接続')),
           h('button', { class: 'big ghost', title: $t('実機なしで画面を試せます。設定は T71 に書き込まれません'), onclick: e => actions.demo(e.currentTarget) }, $t('デモモード'))),
-        !actions.canConnect && h('div', { class: 'note warn' }, $t('このブラウザでは T71 に接続できません。PC の Chrome / Edge か、Android 17 以降の Chrome で開いてください。iPhone / iPad では接続できません。'), ' ',
+        !actions.canConnect && h('div', { class: 'note warn' }, $t('このブラウザでは T71 に接続できません。PC の Chrome か Edge で開くか、EXE 版をお使いください。'), ' ',
           h('a', { href: RELEASES_URL, target: '_blank', rel: 'noopener' }, $t('EXE 版をダウンロード'))),
         actions.webHid && h('small', null, h('button', { class: 'small ghost', onclick: actions.webHid }, $t('ブラウザから直接つなぐ(WebHID)')),
           ' ', $t('ローカルサーバー経由でつながらないときの予備の方法です(Chrome / Edge)')))),

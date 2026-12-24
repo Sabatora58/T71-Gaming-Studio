@@ -106,19 +106,7 @@ export class WebHidTransport {
     if (!WebHidTransport.supported) throw new Error($t('このブラウザは WebHID に対応していません(Chrome か Edge を使ってください)'));
     const usable = d => d.vendorId === VENDOR_ID && WebHidTransport.#vendorCollection(d);
     let dev = (await navigator.hid.getDevices()).find(usable);
-    if (!dev && requestNew) {
-      // 絞り込みはメーカー ID だけにする。usagePage でも絞ると、HID の用途情報を返さない環境(Android など)で一覧に出なくなるおそれがある。
-      // 1 台の機器に複数の HID インターフェースがあっても、ブラウザは 1 項目にまとめて全部を返すので、設定用のものを usable で選ぶ。
-      const picked = await navigator.hid.requestDevice({ filters: [{ vendorId: VENDOR_ID }] });
-      dev = picked.find(usable);
-      if (!dev && picked.length) {
-        // 選ばれたのに使えないときは、原因を調べられるよう実際に見えた内容を出す
-        const hex4 = n => `0x${Number(n).toString(16).padStart(4, '0')}`;
-        const seen = picked.map(d => `${d.productName || '?'} [${(d.collections ?? []).map(c => `${hex4(c.usagePage)}/${hex4(c.usage)}`).join(', ') || '-'}]`).join(' / ');
-        throw new Error($t('T71 は選ばれましたが、設定用の通信口が見つかりません(検出: {0})', [seen]));
-      }
-      if (!dev) throw new Error($t('T71 が選択されませんでした。一覧に Qudelix-T71 が出ないときは、USB をつなぎ直してください。スマートフォンでは、本体設定の OTG 接続がオンになっているかも確認してください。'));
-    }
+    if (!dev && requestNew) dev = (await navigator.hid.requestDevice({ filters: [{ vendorId: VENDOR_ID, usagePage: USAGE_PAGE }] })).find(usable);
     if (!dev) throw new Error($t('T71 が選択されませんでした'));
     if (!dev.opened) await dev.open();
     const out = WebHidTransport.#vendorCollection(dev).outputReports?.find(r => r.reportId === REPORT_OUT);
